@@ -332,7 +332,7 @@ const SLOTNAME=Object.fromEntries(SLOTS.map(s=>[s.id,s.name]));
 const U='غير محدد';
 const FIELDS=[
  {g:'بيانات الجهة',id:'entity',l:'اسم الجهة',t:'text'},
- {g:'بيانات الجهة',id:'kind',l:'نوع الجهة',t:'sel',o:[U,'جمعية','شركة غير ربحية']},
+ {g:'بيانات الجهة',id:'kind',l:'نوع الجهة',t:'sel',o:[U,'جمعية أهلية','شركة غير ربحية']},
  {g:'بيانات الجهة',id:'reqDate',l:'تاريخ الطلب',t:'date'},
  {g:'بيانات الجهة',id:'licNo',l:'رقم الترخيص / السجل',t:'text'},
  {g:'بيانات الجهة',id:'licExp',l:'تاريخ انتهاء رخصة الجهة',t:'date'},
@@ -503,6 +503,9 @@ function mkPage(lines){lines=lines.filter(l=>l.text);return {lines,text:lines.ma
 /* تجميع عناصر سطر (كلمات بإحداثياتها) في خلايا حسب الفراغات بينها */
 const NUMI=/^[\d٠-٩.,٬٫%٪()\-+\/]+$/;
 function itemsToLine(items,rev){
+ const L=itemsToLine0(items,rev);if(items.length){L.y=items.reduce((a,i)=>a+(i.y||0),0)/items.length;L.h=Math.max(4,...items.map(i=>i.h||8));}return L;
+}
+function itemsToLine0(items,rev){
  const ar=items.some(i=>HAS_AR.test(i.s));
  items=items.map(i=>({...i,s:rev?revLine(i.s):i.s})).sort((a,b)=>ar?b.x1-a.x1:a.x0-b.x0);
  const h=Math.max(4,...items.map(i=>i.h||8));const cells=[];
@@ -702,7 +705,13 @@ function valueNear(w,m,get){
  const nextCells=L.cells.slice(idx+1,idx+3);
  if(nextCells.length&&!LABELISH.test(nextCells[0].s)){v=get(nextCells.map(c=>c.s).join(' | '));if(v!=null)return {v,where:''};}const prev=L.cells[idx-1];
  if(prev&&!LABELISH.test(prev.s)){v=get(prev.s);if(v!=null)return {v,where:''};}
- for(const {c,d} of colCells(w.ls,w.i,lc)){v=get(c.s);if(v!=null)return {v,where:d>0?' · من الخانة تحت العنوان':' · من الخانة فوق العنوان'};}
+ {const ls=w.ls,me=ls[w.i];const dy=k=>(me.y!=null&&ls[k]&&ls[k].y!=null)?Math.abs(ls[k].y-me.y):Math.abs(k-w.i)*1000+(k<w.i?1:0);
+  const cand=[];for(const {c,d} of colCells(ls,w.i,lc,[1,-1,2,-2])){const val=get(c.s);if(val==null)continue;
+   /* القيمة تخص العنوان الأقرب إليها: إن كان خلفها عنوان آخر أقرب منها رأسياً فهي له لا لنا */
+   const k=w.i+d,beyond=ls[k+Math.sign(d)];let owned=true;
+   if(beyond){const bc=colCells(ls,k,c,[Math.sign(d)])[0];if(bc&&/[\u0621-\u064A]{3}/.test(bc.c.s)&&get(bc.c.s)==null){const myD=dy(k),theirD=(ls[k].y!=null&&beyond.y!=null)?Math.abs(beyond.y-ls[k].y):1000;if(theirD<myD*0.85)owned=false;}}
+   if(owned)cand.push({v:val,d,dist:dy(k)});}
+  cand.sort((a,b)=>a.dist-b.dist);if(cand.length)return {v:cand[0].v,where:cand[0].d>0?' · من الخانة تحت العنوان':' · من الخانة فوق العنوان'};}
  const nx=w.ls[w.i+1];if(nx&&nx.cells.length===1&&!LABELISH.test(nx.text)){v=get(nx.text);if(v!=null)return {v,where:' · من السطر التالي'};}
  return null;
 }
@@ -751,7 +760,7 @@ function setC(id,list,note=''){
 const FUNDER=/سليمان\s*(?:بن\s*عبد\s*ال?عزيز\s*)?الراجحي|الراجحي\s*للتمويل|(?:ال)?تمويل\s*(?:ال)?تنموي|صندوق\s*(?:ال)?استدامة|Al[\s-]?Rajhi|Sustainability\s*Fund/i;
 const cleanName=s=>norm(String(s||'').replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|الجوال|البريد|العنوان)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
 const nameOk=s=>s&&s.length>3&&/[\u0621-\u064A]{3}/.test(s)&&!FUNDER.test(s)&&!HEADERISH.test(s);
-const NAME_LBL=/اسم\s*(?:ال)?(?:جمعية|جهة(?:\s*(?:ال)?(?:متقدمة|طالبة|مستفيدة|المتقدمة|الطالبة))?|منشأة|منشاة|شركة|مؤسسة|كيان|عميل|مستفيد|مقدم\s*(?:ال)?طلب)|(?:ال)?جهة\s*(?:ال)?(?:متقدمة|طالبة)(?:\s*بالطلب)?|Entity\s*Name|Organi[sz]ation\s*Name|Association\s*Name|Applicant(?:\s*Name)?/i;
+const NAME_LBL=/اسم\s*(?:ال)?(?:منظمة|جمعية|جهة(?:\s*(?:ال)?(?:متقدمة|طالبة|مستفيدة|المتقدمة|الطالبة))?|منشأة|منشاة|شركة|مؤسسة|كيان|عميل|مستفيد|مقدم\s*(?:ال)?طلب)|(?:ال)?جهة\s*(?:ال)?(?:متقدمة|طالبة)(?:\s*بالطلب)?|Entity\s*Name|Organi[sz]ation\s*Name|Association\s*Name|Applicant(?:\s*Name)?/i;
 const NAME_PHR=/(?:ال)?(?:جمعية|شركة|مؤسسة)\s+[\u0621-\u064A ]{3,70}/;
 const notFunderLbl=(w,m)=>/^\s*(?:ال)?(?:ممولة|مانحة|داعمة|مقدم\s*إليها|الممولة|المانحة)/.test(w.line.slice(m.index+m[0].length));
 function entityFrom(slot){
@@ -764,7 +773,7 @@ const AR2=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/g,''
 /* تكلفة المشروع الإجمالية — عبارات صريحة فقط حتى لا تُخلط بمبلغ التمويل أو مساهمة الجمعية أو التكاليف التشغيلية */
 const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع|استثمار|استثمارية|إنشاء|انشاء)|(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)\s*(?:ال)?(?:إجمالية|اجمالية|كلية|كاملة)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)|(?:ال)?(?:تكلفة|تكاليف)\s*(?:ال)?استثمارية(?:\s*(?:ال)?(?:إجمالية|اجمالية|كلية))?(?:\s*(?:لل)?مشروع)?|(?:إجمالي|اجمالي)\s*(?:ال)?استثمار|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)|Total\s*Investment/i,
  /قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية\s*(?:لل)?مشروع/i];
-const NOT_COST=/مساهمة|ذاتي|المتوفر|المتوافر|مطلوب|مبلغ\s*(?:ال)?تمويل|(?:ال)?قرض|حصة|تشغيل|سنوي|شهري|يومي|بضاعة|إيراد|ايراد|تراكمي|تدفقات|مضاف|عائد/;
+const NOT_COST=/مساهمة|ذاتي|المتوفر|المتوافر|مطلوب|مبلغ\s*(?:ال)?تمويل|(?:ال)?قرض|حصة|تشغيل|سنوي|شهري|يومي|بضاعة|إيراد|ايراد|تراكمي|تدفقات|مضاف|عائد|دخل|صافي|قسط|تغطية|ربح/;
 const notCost=(w,m)=>{const c=cellAt(w.L,m.index);const a=Math.max(c.a,m.index-30),b=Math.min(c.b,m.index+m[0].length+18);return NOT_COST.test(w.L.text.slice(a,m.index)+' '+w.L.text.slice(m.index+m[0].length,b));};
 /* إجمالي جدول «التكاليف الاستثمارية» إذا لم يُذكر الرقم بجانب العنوان */
 function tableTotal(slot){const out=[];
@@ -774,6 +783,19 @@ function tableTotal(slot){const out=[];
     const n=numsIn(L.text,1000);if(n.length){if(!out.some(o=>sameNum(o.v,n[0])))out.push({v:n[0],src:srcOf({...w,p:w.p})+' · إجمالي جدول التكاليف الاستثمارية'});break;}}}}
  return out;}
 /* يختار تكلفة المشروع من بين القيم المحتملة: المطابقة لمجموع التمويل والمساهمة أولاً، ويستبعد ما يساوي التمويل أو المساهمة */
+/* شرط حسابي: تكلفة المشروع في الدراسة = مبلغ التمويل + مساهمة الجمعية؛ وإلا نبحث في الدراسة عن رقم يحقق ذلك بجانب كلمة تكلفة/استثمار */
+function mustEqualSum(p,S){
+ if(p.list.length===1&&Math.abs(p.list[0].v-S)<=1)return p;
+ const hits=[];for(const w of walk(['feas'])){if(!numsIn(w.line,1000).some(n=>Math.abs(n-S)<=1))continue;
+  const costy=/تكلف|تكاليف|استثمار|إجمالي|اجمالي/.test(w.line)||/تكلف|تكاليف|استثمار/.test((w.ls[w.i-1]||{}).text||'')||/تكلف|تكاليف|استثمار/.test((w.ls[w.i+1]||{}).text||'');
+  hits.push({v:S,src:srcOf(w),costy});}
+ const best=hits.find(h=>h.costy)||(p.list.length?null:hits[0]);
+ /* رقم مكتوب بجانب عنوان التكلفة نفسه (لا مستنتج من خانة مجاورة) يبقى حتى لو خالف المعادلة، ليظهر الاختلاف في «تطابق المشروع» */
+ const inline=p.list.length===1&&!/من الخانة|من السطر التالي/.test(p.list[0].src)?p.list[0]:null;
+ if(!best&&inline)return {list:[inline],note:`تنبيه: لا تساوي مبلغ التمويل + مساهمة الجمعية (${fmt(S)}) — راجعها`};
+ if(best)return {list:[{v:best.v,src:best.src}],note:'تحققت المعادلة: مبلغ التمويل + مساهمة الجمعية = تكلفة المشروع الإجمالية'+(p.list.length&&Math.abs(p.list[0].v-S)>1?` (استُبعد ${fmt(p.list[0].v)} لأنه لا يحقق المعادلة)`:'')};
+ return {list:[],note:`لم يُعثر في الدراسة على تكلفة تساوي مبلغ التمويل + مساهمة الجمعية (${fmt(S)})`+(p.list.length?` — استُبعد ${p.list.map(c=>fmt(c.v)).join('، ')}`:'')+' — أدخلها يدوياً'};
+}
 function pickCost(list,req,own){
  if(!list.length)return {list,note:''};
  const S=req!=null&&own!=null?req+own:null;
@@ -786,7 +808,7 @@ function pickCost(list,req,own){
 }
 const REQ_T=[/مبلغ\s*(?:ال)?تمويل(?!\s*(?:ال)?(?:ذاتي|من\s*(?:ال)?(?:جهة|جمعية)))|(?:ال)?مبلغ\s*(?:ال)?(?:تمويل\s*)?(?:ال)?مطلوب|(?:مبلغ|قيمة)\s*(?:ال)?(?:تمويل|قرض)\s*(?:ال)?مطلوب|(?:ال)?تمويل\s*(?:ال)?مطلوب|Requested\s*(?:Amount|Financing|Loan)|Loan\s*Amount/i,/قيمة\s*(?:ال)?(?:قرض|تمويل)|مبلغ\s*(?:ال)?(?:قرض|تمويل)/i];
 const OWN_T=[/(?:ال)?مبلغ\s*(?:ال)?(?:متوفر|متوافر|المتوفر|المتوافر)(?:\s*(?:لدى|عند)\s*(?:ال)?(?:جهة|جمعية|شركة))?|مساهمة\s*(?:ال)?(?:جهة|جمعية|شركة)|(?:ال)?مساهمة\s*(?:ال)?ذاتية|(?:ال)?تمويل\s*(?:ال)?ذاتي|حصة\s*(?:ال)?(?:جهة|جمعية|شركة)|Own\s*Contribution|Self[\s-]*Funding/i];
-const INC_T=[/(?:صافي\s*)?(?:ال)?دخل\s*(?:ال)?مشروع(?:\s*(?:ال)?سنوي)?(?:\s*(?:ال)?متوقع)?|(?:ال)?دخل\s*(?:ال)?سنوي(?:\s*(?:ال)?متوقع)?(?:\s*لل?مشروع)?|(?:ال)?دخل\s*(?:ال)?متوقع|(?:Expected\s*)?(?:Annual\s*)?(?:Net\s*)?Income|Project\s*Income/i,
+const INC_T=[/صافي\s*(?:ال)?دخل\s*(?:ال)?تشغيلي(?:\s*(?:ال)?مستقر)?(?:\s*(?:ال)?سنوي(?:اً|ا)?)?|(?:صافي\s*)?(?:ال)?دخل\s*(?:ال)?مشروع(?:\s*(?:ال)?سنوي)?(?:\s*(?:ال)?متوقع)?|(?:ال)?دخل\s*(?:ال)?سنوي(?:\s*(?:ال)?متوقع)?(?:\s*لل?مشروع)?|(?:ال)?دخل\s*(?:ال)?متوقع|(?:Expected\s*)?(?:Annual\s*)?(?:Net\s*)?Income|Project\s*Income/i,
  /(?:ال)?عائد\s*(?:ال)?سنوي(?:\s*(?:ال)?متوقع)?|صافي\s*(?:ال)?(?:دخل|إيراد|ايراد|ربح|عائد|التدفق\s*النقدي)(?:\s*(?:ال)?سنوي)?|(?:ال)?إيراد\s*(?:ال)?سنوي\s*(?:ال)?متوقع/i];
 const GROSS_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:إيرادات|ايرادات|إيراد|ايراد)(?:\s*(?:ال)?(?:سنوية|سنوي|متوقعة|المتوقعة|التشغيلية))?|(?:ال)?(?:إيرادات|ايرادات)\s*(?:ال)?(?:سنوية|متوقعة|المتوقعة)|(?:إجمالي|اجمالي)\s*(?:ال)?(?:إيجارات|ايجارات|دخل\s*(?:ال)?إيجار)|(?:Total|Annual|Gross)\s*Revenues?/i];
 const OPEX_T=[/(?:ال)?(?:مصاريف|مصروفات|تكاليف)\s*(?:ال)?(?:تشغيلية|تشغيل|التشغيل)(?:\s*(?:ال)?سنوية)?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:مصاريف|مصروفات)|Operating\s*(?:Expenses|Costs)|OPEX/i];
@@ -812,12 +834,14 @@ function finPick(re,min=1){
 }
 function extract(){
  // اسم الجهة: من نموذج الطلب أولاً، ثم الرخصة، ثم دراسة الجدوى — مع استبعاد الجهة الممولة
- let ent=entityFrom('req');if(!ent.length)ent=entityFrom('lic');if(!ent.length)ent=entityFrom('feas');
+ /* اسم الجهة ونوعها من الرخصة/التصريح أولاً؛ نموذج الطلب ثم الدراسة فقط إن لم تُقرأ الرخصة */
+ let ent=entityFrom('lic');if(!ent.length)ent=entityFrom('req');if(!ent.length)ent=entityFrom('feas');
  setC('entity',ent);
  // نوع الجهة
- const kd=collect(['req','lic'],[/نوع\s*(?:ال)?(?:جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني|(?:ال)?صفة\s*(?:ال)?قانونية|Entity\s*Type|Legal\s*Form/i],s=>/شركة|company/i.test(s)?'شركة غير ربحية':/جمعية|مؤسسة\s*أهلية|association/i.test(s)?'جمعية':null);
+ let kd=collect(['lic'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني/i],s=>/شركة|company/i.test(s)?'شركة غير ربحية':/جمعية|مؤسسة\s*أهلية|association/i.test(s)?'جمعية أهلية':null);
+ if(!kd.length&&!files.lic.some(f=>f.pages))kd=collect(['req'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني|(?:ال)?صفة\s*(?:ال)?قانونية|Entity\s*Type|Legal\s*Form/i],s=>/شركة|company/i.test(s)?'شركة غير ربحية':/جمعية|مؤسسة\s*أهلية|association/i.test(s)?'جمعية أهلية':null);
  if(kd.length)setC('kind',kd);
- else{const e=ent.length===1?ent[0]:null;if(e)setF('kind',/شركة/.test(e.v)?'شركة غير ربحية':/جمعية|مؤسسة\s*أهلية/.test(e.v)?'جمعية':null,e.src,'استُنتج من اسم الجهة');else setF('kind',null);}
+ else{const e=ent.length===1?ent[0]:null;if(e)setF('kind',/^(?:ال)?شركة/.test(e.v)?'شركة غير ربحية':/جمعية|مؤسسة\s*أهلية/.test(e.v)?'جمعية أهلية':null,e.src,'استُنتج من اسم الجهة');else setF('kind',null);}
  // تاريخ الطلب
  let rd=collect(['req'],[/تاريخ\s*(?:تقديم\s*)?(?:ال)?طلب|Request\s*Date|Application\s*Date/i,/(?:^|\s)(?:ال)?تاريخ(?!\s*(?:ال)?(?:انتهاء|إصدار|اصدار|تأسيس|تاسيس|تسجيل|ميلاد))/],dateIn);
  setC('reqDate',rd);
@@ -841,11 +865,13 @@ function extract(){
  const RQ=numV('requested')??(fReq.length===1?fReq[0].v:null),OW=numV('own')??(fOwn.length===1?fOwn[0].v:null);
  let rv=collect(['req'],VALUE_T,numGet(1000),sameNum,notCost);
  let fv=collect(['feas'],VALUE_T,numGet(1000),sameNum,notCost);if(!fv.length)fv=tableTotal('feas');
- const pr=pickCost(rv,RQ,OW),pf=pickCost(fv,RQ,OW);
+ const pr=pickCost(rv,RQ,OW);let pf=pickCost(fv,RQ,OW);
+ if(RQ!=null&&OW!=null)pf=mustEqualSum(pf,RQ+OW);
  setC('reqValue',pr.list,pr.note);setC('feasValue',pf.list,pf.note);
  if(pr.list.length)setC('value',pr.list,pr.note);else setC('value',pf.list,'من دراسة الجدوى لعدم وجودها في نموذج الطلب'+(pf.note?' — '+pf.note:''));
  if(numV('requested')==null&&!F.requested.cands&&numV('value')!=null&&numV('own')!=null)setF('requested',numV('value')-numV('own'),'محسوب: تكلفة المشروع الإجمالية − مساهمة الجمعية','لم يُذكر مبلغ التمويل صراحة في النموذج');
  const pc=collect(['req'],PCT_T,pctIn,sameNum);if(pc.length)setC('pct',pc);
+ if(!pc.length&&!F.pct.man&&numV('requested')!=null&&numV('value'))setF('pct',+(numV('requested')/numV('value')*100).toFixed(2),'محسوب: مبلغ التمويل ÷ تكلفة المشروع الإجمالية');
  const yr=collect(['req'],YRS_T,yearsIn,sameNum);if(yr.length)setC('years',yr);
  // الدخل: من الطلب أولاً، والإيرادات من دراسة الجدوى
  const ri=collect(['req'],INC_T,numGet(1000),sameNum);
@@ -1056,7 +1082,7 @@ function renderResult(){
  const boardList=(F.board.v||'').split('\n').filter(x=>x.trim());
  const K=[
   ['رخصة الجهة',lic==='سارية'?'سارية':lic==='منتهية'?'منتهية':'غير محددة',lic==='سارية'?'ok':lic==='منتهية'?'bad':'warn',(F.licExp.v?'تنتهي '+F.licExp.v+' · ':'')+S('licExp')],
-  [`التمويل وفق نسبة الصندوق (${r.pct}%)`,sar(r.fin),'',`من قيمة ${sar(r.value)} · ${S('value')}`],
+  [`التمويل المحسوب (${r.pct}% من التكلفة)`,sar(r.fin),'',`من تكلفة ${sar(r.value)} · ${S('value')}`],
   [`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'',`${sar(r.fin)} ÷ ${r.years}`],
   ['دخل المشروع المتوقع',sar(r.income),'',S('income')],
   ['هل الدخل يغطي القسط؟',r.cov==null?'—':r.cov>=1?'يغطي القسط':'أقل من القسط',covCls,`نسبة التغطية ${covTxt} · الهامش ${r.margin==null?'—':sgn(r.margin)+' ريال'}`,r.cov],
@@ -1094,7 +1120,7 @@ function memoHTML(){
  ${row('رقم الترخيص',F.licNo.v||'—',S('licNo'))}
  ${row('تكلفة المشروع الإجمالية',sar(r.value),S('value'))}
  ${(()=>{const c=COMPAT();return row('توافق دراسة الجدوى مع الطلب',c.t+(c.st==='bad'?` — الدراسة ${sar(c.b)} والطلب ${sar(c.a)}، الفرق ${fmt(Math.abs(c.d))} ريال`:''),[S('reqValue'),S('feasValue')].filter(Boolean).join(' / '))})()}
- ${row(`التمويل وفق نسبة الصندوق (${r.pct}%)`,sar(r.fin),'محسوب')}
+ ${row(`التمويل المحسوب (${r.pct}% من التكلفة)`,sar(r.fin),'محسوب')}
  ${r.req!=null?row('مبلغ التمويل',sar(r.req)+(r.value?' — '+pct1(r.req,r.value)+' من تكلفة المشروع الإجمالية':''),S('requested')):''}
  ${(()=>{const o=ownInfo();return o.v!=null?row('مساهمة الجهة',sar(o.v)+(r.value?' — '+pct1(o.v,r.value)+(o.v/r.value>=0.3-1e-9?' (مستوفية)':' (أقل من 30%)'):''),o.calc?'محسوب: تكلفة المشروع الإجمالية − مبلغ التمويل':S('own')):''})()}
  ${row(`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'محسوب')}
@@ -1142,7 +1168,7 @@ $('resetOrder').addEventListener('click',()=>{order=[...DEF_ORDER];saveOrder();r
 $('reset').addEventListener('click',()=>{if(leave())newAnalysis();});
 $('sample').addEventListener('click',()=>{
  blankF();approved=null;const S='بيانات مثال للتجربة';
- Object.entries({entity:'جمعية البر الخيرية بالمثال',kind:'جمعية',reqDate:'1447/06/10 هـ',licNo:'1234',licExp:'1449/02/01 هـ',ptype:'شراء',value:'5000000',requested:'3500000',income:'640000',gross:'760000',opex:'120000',finYears:'2024، 2025',fixed:'180000',fixedItems:'إيرادات الأوقاف: 180,000 ريال (مثال)',donations:'950000',debtsFlag:'لا يوجد',debts:'0',leased:'مؤجر بالكامل',leaseRent:'700000',board:'عبدالله محمد العتيبي — رئيس المجلس\nسعد علي القحطاني — نائب الرئيس\nفهد ناصر الدوسري — أمين الصندوق'}).forEach(([k,v])=>F[k]={v,src:S,note:'',man:false});
+ Object.entries({entity:'جمعية البر الخيرية بالمثال',kind:'جمعية أهلية',reqDate:'1447/06/10 هـ',licNo:'1234',licExp:'1449/02/01 هـ',ptype:'شراء',value:'5000000',requested:'3500000',income:'640000',gross:'760000',opex:'120000',finYears:'2024، 2025',fixed:'180000',fixedItems:'إيرادات الأوقاف: 180,000 ريال (مثال)',donations:'950000',debtsFlag:'لا يوجد',debts:'0',leased:'مؤجر بالكامل',leaseRent:'700000',board:'عبدالله محمد العتيبي — رئيس المجلس\nسعد علي القحطاني — نائب الرئيس\nفهد ناصر الدوسري — أمين الصندوق'}).forEach(([k,v])=>F[k]={v,src:S,note:'',man:false});
  deriveLic();dirty=true;renderFields();evaluate();$('prog').textContent='عُرضت بيانات مثال للتجربة فقط (ليست من ملفات حقيقية).';
 });
 
