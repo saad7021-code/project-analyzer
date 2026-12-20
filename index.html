@@ -124,6 +124,29 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
 #prog{color:var(--mute);font-size:15px}
 .tile.wide{grid-column:span 2}
 @media(max-width:640px){.tile.wide{grid-column:auto}}
+.tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:18px}
+.tile{padding:20px;gap:12px;min-height:250px;border-radius:18px}
+.tile .thead{padding-inline-end:120px}
+.tile h3{font-size:19px}
+.tile label.pick{min-height:84px;font-size:16px}
+.tmove{position:absolute;top:12px;inset-inline-end:12px;display:flex;gap:4px}
+.tmove button,.tmove .hdl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:36px;padding:0 8px;border-radius:10px;background:var(--bg);color:var(--acc);border:1px solid var(--line);font-size:17px;line-height:1}
+.tmove button:disabled{opacity:.35;cursor:default}
+.tmove .hdl{cursor:grab;font-size:19px;letter-spacing:-2px;user-select:none;-webkit-user-select:none;touch-action:none}
+.tmove .hdl:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tmove .hdl:active{cursor:grabbing}
+.tile.moving{opacity:.45;outline:2px dashed var(--acc)}
+.tile.drop-before{box-shadow:inset -6px 0 0 var(--acc),0 2px 10px rgba(13,74,50,.12)}
+.tile.drop-after{box-shadow:inset 6px 0 0 var(--acc),0 2px 10px rgba(13,74,50,.12)}
+.mtile{border-style:solid}
+.cmpEdit summary{cursor:pointer;font-size:13.5px;color:var(--acc);font-weight:600;padding:6px 0;min-height:32px}
+.cmpEdit .cmpIn{margin-top:6px}
+.orderbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:-4px 0 14px;font-size:14px;color:var(--mute)}
+.orderbar button{min-height:38px;padding:6px 14px;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ib.bad .s:nth-child(3){background:var(--r);color:#fff!important;padding:5px 10px;border-radius:8px;font-size:13.5px}
+@media(max-width:640px){.tile .thead{padding-inline-end:0;padding-top:40px}.tile{min-height:0}}
+
 .tile{box-shadow:0 1px 2px rgba(13,74,50,.06)}
 .tile.has{box-shadow:0 2px 10px rgba(13,74,50,.10)}
 .ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
@@ -158,7 +181,8 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
 <section class="sec"><div class="wrap">
   <div class="savebar" id="savebar"><span id="saveInfo">تحليل جديد — لم يُحفظ بعد</span></div>
   <h2>١. ملفات الجهة المتقدمة</h2>
-  <p class="sub">ارفع كل مستند في مربعه (PDF أو Word أو Excel أو نص). المربعات المعلَّمة «أساسي» يلزم وجودها للتوصية الخضراء.</p>
+  <p class="sub">ارفع كل مستند في مربعه (PDF أو Word أو Excel أو نص) فيُقرأ تلقائياً. المربعات المعلَّمة «أساسي» يلزم وجودها للتوصية الخضراء.</p>
+  <div class="orderbar"><span>رتّب المربعات كما تريد: اسحبها من مقبض <b>⠿</b> أو استخدم الأسهم → ←. يُحفظ ترتيبك في هذا المتصفح.</span><button type="button" class="btn2" id="resetOrder">إعادة الترتيب الافتراضي</button><span id="orderMsg" class="sr" role="status"></span></div>
   <div class="tiles" id="slots"></div>
   <div class="bar">
     <button class="btn" id="analyze" disabled>قراءة الملفات وتحليلها</button>
@@ -342,30 +366,59 @@ function blankF(){F={};FIELDS.forEach(f=>F[f.id]={v:f.def!=null?String(f.def):(f
 blankF();
 
 /* ---------- مربعات الرفع ---------- */
-function renderSlots(){
- $('slots').innerHTML=SLOTS.map(s=>`<div class="tile ${files[s.id].length?'has':''} ${s.id==='req'?'wide':''}" data-s="${s.id}">
-  <div><h3>${s.icon} ${esc(s.name)}</h3><span class="tag ${s.ess?'ess':''}">${s.ess?'أساسي':'اختياري'}${s.multi?' · يقبل عدة ملفات':''}</span></div>
+/* ---------- ترتيب المربعات (سحب وإفلات + أسهم) يُحفظ في المتصفح ---------- */
+const DEF_ORDER=['feas','lic','fin','req','match','board','lease','sup'];const OKEY='pa_tile_order_v1';
+let order=(()=>{try{const o=JSON.parse(localStorage.getItem(OKEY)||'null');if(Array.isArray(o)){const v=o.filter((x,i)=>DEF_ORDER.includes(x)&&o.indexOf(x)===i);DEF_ORDER.forEach(x=>{if(!v.includes(x))v.push(x);});return v;}}catch(e){}return [...DEF_ORDER];})();
+function saveOrder(){try{localStorage.setItem(OKEY,JSON.stringify(order));}catch(e){}}
+function moveTile(id,delta,focus){const i=order.indexOf(id),j=i+delta;if(i<0||j<0||j>=order.length)return;order.splice(i,1);order.splice(j,0,id);saveOrder();renderSlots();
+ if(focus){const b=$('slots').querySelector(`[data-mv="${id}:${delta}"]`);(b&&!b.disabled?b:$('slots').querySelector(`[data-drag="${id}"]`)).focus();}tileMsg(`نُقل مربع «${TILE_NAME[id]}» إلى الموضع ${order.indexOf(id)+1} من ${order.length}`);}
+function placeTile(id,target,after){if(id===target)return;order.splice(order.indexOf(id),1);let k=order.indexOf(target)+(after?1:0);order.splice(k,0,id);saveOrder();renderSlots();tileMsg(`نُقل مربع «${TILE_NAME[id]}»`);}
+const TILE_NAME={...Object.fromEntries(SLOTS.map(s=>[s.id,s.name])),match:'تطابق المشروع'};
+function tileMsg(t){const m=$('orderMsg');if(m)m.textContent=t;}
+function mover(id){const i=order.indexOf(id);return `<div class="tmove"><span class="hdl" role="button" tabindex="0" draggable="true" data-drag="${id}" aria-label="اسحب لتغيير مكان مربع ${esc(TILE_NAME[id])}، أو استخدم مفتاحي الأسهم" title="اسحب لنقل المربع">⠿</span><button type="button" data-mv="${id}:-1" ${i===0?'disabled':''} aria-label="نقل مربع ${esc(TILE_NAME[id])} لليمين" title="نقل لليمين">→</button><button type="button" data-mv="${id}:1" ${i===order.length-1?'disabled':''} aria-label="نقل مربع ${esc(TILE_NAME[id])} لليسار" title="نقل لليسار">←</button></div>`;}
+function slotTile(s){return `<div class="tile ${files[s.id].length?'has':''} ${s.id==='req'?'wide':''}" data-s="${s.id}">${mover(s.id)}
+  <div class="thead"><h3>${s.icon} ${esc(s.name)}</h3><span class="tag ${s.ess?'ess':''}">${s.ess?'أساسي':'اختياري'}${s.multi?' · يقبل عدة ملفات':''}</span></div>
   <label class="pick" for="in_${s.id}">${files[s.id].length?'إضافة/استبدال ملف':'اختر ملفاً أو اسحبه هنا'}</label>
   <input type="file" id="in_${s.id}" ${s.multi?'multiple':''} accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,image/*">
-  <ul class="flist">${files[s.id].map((f,i)=>`<li><div><div class="nm">${esc(f.name)}</div><div class="st ${f.err?'bad':f.pages?'ok':''}">${esc(f.ghost?('من تحليل محفوظ — الملف الأصلي غير مخزّن'+(f.err?' · '+f.err:'')):f.err?f.err:f.pages?('قُرئ ✓ '+(f.pages.length>1?f.pages.length+' صفحات':'')+(f.ocrPages?` · قراءة ضوئية لـ ${f.ocrPages.length} صفحة — راجع الأرقام`:'')+(f.ocrNote?' · '+f.ocrNote:'')):'لم يُقرأ بعد')}</div></div><div class="fbtns"><button class="opn" data-view="${s.id}:${i}" aria-label="فتح ${esc(f.name)}" title="${f.file?'معاينة الملف للتحقق منه':'الملف الأصلي غير مخزّن — ارفعه من جديد لمعاينته'}">فتح</button><button data-rm="${s.id}:${i}" aria-label="حذف">حذف</button></div></li>`).join('')}</ul>
+  <ul class="flist">${files[s.id].map((f,i)=>`<li><div><div class="nm">${esc(f.name)}</div><div class="st ${f.err?'bad':f.pages?'ok':''}">${esc(f.ghost?('من تحليل محفوظ — الملف الأصلي غير مخزّن'+(f.err?' · '+f.err:'')):f.err?f.err:f.pages?('قُرئ ✓ '+(f.pages.length>1?f.pages.length+' صفحات':'')+(f.ocrPages?` · قراءة ضوئية لـ ${f.ocrPages.length} صفحة — راجع الأرقام`:'')+(f.ocrNote?' · '+f.ocrNote:'')):f.reading?'جارٍ القراءة…':'لم يُقرأ بعد')}</div></div><div class="fbtns"><button class="opn" data-view="${s.id}:${i}" aria-label="فتح ${esc(f.name)}" title="${f.file?'معاينة الملف للتحقق منه':'الملف الأصلي غير مخزّن — ارفعه من جديد لمعاينته'}">فتح</button><button data-rm="${s.id}:${i}" aria-label="حذف">حذف</button></div></li>`).join('')}</ul>
   ${INS_SLOTS.includes(s.id)?`<div class="ins" id="ins_${s.id}" aria-live="polite"></div>`:''}
-  ${s.id==='req'?`<div class="cmp" id="cmpBox"><div class="cmpH">مقارنة قيمة المشروع: دراسة الجدوى ↔ نموذج طلب التمويل</div><div id="cmpOut"></div>
-   <div class="cmpIn"><label>قيمة المشروع في دراسة الجدوى (ريال)<input id="c_feasValue" data-cf="feasValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label>
-   <label>قيمة المشروع في نموذج طلب التمويل (ريال)<input id="c_reqValue" data-cf="reqValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label></div></div>`:''}
- </div>`).join('');
+ </div>`;}
+function matchTile(){return `<div class="tile has mtile" data-s="match">${mover('match')}
+  <div class="thead"><h3>⚖️ تطابق المشروع</h3><span class="tag">يُحسب تلقائياً من دراسة الجدوى ونموذج طلب التمويل</span></div>
+  <div class="cmp" id="cmpBox"><div id="cmpOut" aria-live="polite"></div></div>
+  <details class="cmpEdit"><summary>تعديل القيمتين يدوياً (عند الحاجة فقط)</summary><div class="cmpIn"><label>قيمة المشروع في دراسة الجدوى (ريال)<input id="c_feasValue" data-cf="feasValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label>
+   <label>قيمة المشروع في نموذج طلب التمويل (ريال)<input id="c_reqValue" data-cf="reqValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label></div></details>
+ </div>`;}
+function renderSlots(){
+ const op=$('slots').querySelector('details.cmpEdit')?.open;
+ $('slots').innerHTML=order.map(id=>id==='match'?matchTile():slotTile(SLOTS.find(s=>s.id===id))).join('');
+ if(op)$('slots').querySelector('details.cmpEdit').open=true;
  renderInsights();
- $('analyze').disabled=!SLOTS.some(s=>files[s.id].some(f=>!f.ghost));
+ $('analyze').disabled=busy||!SLOTS.some(s=>files[s.id].some(f=>!f.ghost));
 }
 function addFiles(sid,list){
- const s=SLOTS.find(x=>x.id===sid);const arr=[...list].map(file=>({file,name:file.name}));
+ const s=SLOTS.find(x=>x.id===sid);if(!s||!list||!list.length)return;const arr=[...list].map(file=>({file,name:file.name}));
  files[sid]=s.multi?files[sid].concat(arr):arr.slice(0,1);dirty=true;
- approved=null;renderSlots();
+ approved=null;renderSlots();runAnalysis(false);
 }
 $('slots').addEventListener('change',e=>{if(e.target.type==='file'){addFiles(e.target.id.slice(3),e.target.files);}});
-$('slots').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const[s,i]=b.dataset.rm.split(':');files[s].splice(+i,1);renderSlots();});
-['dragover','dragenter'].forEach(ev=>$('slots').addEventListener(ev,e=>{const t=e.target.closest('.tile');if(t){e.preventDefault();t.classList.add('drag');}}));
-['dragleave','drop'].forEach(ev=>$('slots').addEventListener(ev,e=>{const t=e.target.closest('.tile');if(t)t.classList.remove('drag');}));
-$('slots').addEventListener('drop',e=>{const t=e.target.closest('.tile');if(!t)return;e.preventDefault();addFiles(t.dataset.s,e.dataTransfer.files);});
+$('slots').addEventListener('click',e=>{const m=e.target.closest('[data-mv]');if(m){const[id,d]=m.dataset.mv.split(':');moveTile(id,+d,true);return;}const b=e.target.closest('[data-rm]');if(!b)return;const[s,i]=b.dataset.rm.split(':');files[s].splice(+i,1);renderSlots();});
+$('slots').addEventListener('keydown',e=>{const h=e.target.closest('[data-drag]');if(!h)return;if(e.key==='ArrowRight'){e.preventDefault();moveTile(h.dataset.drag,-1,false);$('slots').querySelector(`[data-drag="${h.dataset.drag}"]`).focus();}else if(e.key==='ArrowLeft'){e.preventDefault();moveTile(h.dataset.drag,1,false);$('slots').querySelector(`[data-drag="${h.dataset.drag}"]`).focus();}});
+let dragId=null;
+const dtTypes=e=>[...((e.dataTransfer&&e.dataTransfer.types)||[])];
+const isTileDrag=e=>dragId!=null||dtTypes(e).includes('application/x-tile');
+const isFileDrag=e=>!isTileDrag(e)&&dtTypes(e).includes('Files');
+const clearDrop=()=>$('slots').querySelectorAll('.drop-before,.drop-after,.drag').forEach(t=>t.classList.remove('drop-before','drop-after','drag'));
+const dropSide=(t,e)=>{const r=t.getBoundingClientRect();return e.clientX>r.left+r.width/2?'before':'after';};
+$('slots').addEventListener('dragstart',e=>{const h=e.target.closest('[data-drag]');if(!h){return;}dragId=h.dataset.drag;try{e.dataTransfer.setData('application/x-tile',dragId);e.dataTransfer.effectAllowed='move';e.dataTransfer.setDragImage(h.closest('.tile'),24,24);}catch(err){}const t=h.closest('.tile');setTimeout(()=>t.classList.add('moving'),0);});
+$('slots').addEventListener('dragend',()=>{dragId=null;clearDrop();$('slots').querySelectorAll('.moving').forEach(t=>t.classList.remove('moving'));});
+['dragover','dragenter'].forEach(ev=>$('slots').addEventListener(ev,e=>{const t=e.target.closest('.tile');if(!t)return;
+ if(isTileDrag(e)){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';if(t.dataset.s===dragId)return;const side=dropSide(t,e);if(!t.classList.contains('drop-'+side)){clearDrop();t.classList.add('drop-'+side);}return;}
+ if(isFileDrag(e)&&SLOTNAME[t.dataset.s]){e.preventDefault();t.classList.add('drag');}}));
+$('slots').addEventListener('dragleave',e=>{const t=e.target.closest('.tile');if(t&&!t.contains(e.relatedTarget))t.classList.remove('drag','drop-before','drop-after');});
+$('slots').addEventListener('drop',e=>{const t=e.target.closest('.tile');if(!t)return;e.preventDefault();
+ if(isTileDrag(e)){const id=dragId||e.dataTransfer.getData('application/x-tile');const side=dropSide(t,e);clearDrop();dragId=null;if(id&&order.includes(id))placeTile(id,t.dataset.s,side==='after');return;}
+ clearDrop();if(SLOTNAME[t.dataset.s]&&e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)addFiles(t.dataset.s,e.dataTransfer.files);});
 
 /* ---------- معاينة الملف المرفوع (داخل المتصفح فقط) ---------- */
 let viewUrl=null,viewToken=0;
@@ -764,7 +817,7 @@ function deriveLic(){
 /* ---------- عرض الحقول ---------- */
 const COMPAT=()=>{const a=numV('reqValue'),b=numV('feasValue');
  if(a==null||b==null)return {st:'na',t:'لا يمكن المقارنة: توجد قيمة ناقصة',a,b};
- const d=b-a;return Math.abs(d)<=1?{st:'ok',t:'متطابقين',a,b,d}:{st:'bad',t:'مختلفين',a,b,d};};
+ const d=b-a;return Math.abs(d)<=1?{st:'ok',t:'متطابقين',a,b,d}:{st:'bad',t:'غير متطابقين',a,b,d};};
 /* ---------- مربعات القيم الرئيسية تحت الملفات ---------- */
 const INS_SLOTS=['feas','lic','req'];
 const pct1=(x,base)=>x!=null&&base?(x/base*100).toFixed(1)+'%':'—';
@@ -783,13 +836,13 @@ function renderInsights(){
   ib('تاريخ انتهاء الرخصة',d?esc(d)+` <span class="tag2 ${st==='سارية'?'g':st==='منتهية'?'r':''}">${esc(st==='سارية'||st==='منتهية'?st:'غير محددة')}</span>`:'<span class="wait">—</span>',[p&&p.h?'يعادل '+gstr(p.date):'',srcTxt('licExp')],st==='سارية'?'ok':st==='منتهية'?'bad':'');}
  const rb=$('ins_req');if(rb){
   if(!show('req')&&numV('requested')==null&&numV('own')==null)rb.innerHTML='';
-  else if(wait('req'))rb.innerHTML=ib('قيمة التمويل المطلوب','<span class="wait">تظهر بعد القراءة</span>',[]);
+  else if(wait('req'))rb.innerHTML=ib('كم يبغون؟ — قيمة التمويل المطلوب','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[])+ib('كم عند الجمعية؟ — مساهمة الجمعية','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[]);
   else{const value=numV('value'),req=numV('requested'),o=ownInfo();const op=o.v!=null&&value?o.v/value*100:null;
    const okc=op==null?'':op>=30-1e-9?'ok':'bad';
-   rb.innerHTML=ib('قيمة التمويل المطلوب',req!=null?esc(fmt(req))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(req,value))}</span>`:'<span class="wait">—</span>',[srcTxt('requested'),value?`النسبة من إجمالي قيمة المشروع (${fmt(value)} ريال)`:'تحتاج قيمة المشروع لحساب النسبة'])
-    +ib('المبلغ المتوفر لدى الجهة / مساهمة الجهة',o.v!=null?esc(fmt(o.v))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(o.v,value))}</span>`:'<span class="wait">—</span>',[op==null?'':okc==='ok'?'✓ مساهمة الجهة مستوفية (30% فأكثر)':'⚠ تنبيه: مساهمة الجهة أقل من 30%',o.src],okc);}}
+   rb.innerHTML=ib('كم يبغون؟ — قيمة التمويل المطلوب',req!=null?esc(fmt(req))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(req,value))}</span>`:'<span class="wait">—</span>',[srcTxt('requested'),value?`النسبة من إجمالي قيمة المشروع (${fmt(value)} ريال)`:'تحتاج قيمة المشروع لحساب النسبة'])
+    +ib('كم عند الجمعية؟ — مساهمة الجمعية',o.v!=null?esc(fmt(o.v))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(o.v,value))}</span>`:'<span class="wait">—</span>',[op==null?'':okc==='ok'?'✓ مساهمة الجهة مستوفية (30% فأكثر)':'⚠ تنبيه: مساهمة الجمعية أقل من 30% من قيمة المشروع',o.src],okc);}}
  const out=$('cmpOut');if(out){const c=COMPAT();$('cmpBox').className='cmp '+(c.st==='ok'?'ok':c.st==='bad'?'bad':'na');
-  out.innerHTML=`<div class="big">${esc(c.t)}</div>`+(c.st!=='na'?`<div class="cmpVals"><div><span>دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div><div><span>نموذج طلب التمويل</span><b>${esc(fmt(c.a))} ريال</b><small>${esc(srcTxt('reqValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من قيمة الطلب — الدراسة ${c.d>0?'أعلى':'أقل'}</small></div>`:''}</div>`:`<div class="s">${c.a==null&&c.b==null?'القيمتان غير مقروءتين':c.a==null?'قيمة نموذج الطلب غير مقروءة':'قيمة دراسة الجدوى غير مقروءة'} — أدخل الناقصة أدناه وتُعاد المقارنة فوراً.</div>`);
+  out.innerHTML=`<div class="big">${esc(c.st==='na'&&!files.feas.length&&!files.req.length?'بانتظار الملفات':c.t)}</div>`+(c.st!=='na'?`<div class="cmpVals"><div><span>دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div><div><span>نموذج طلب التمويل</span><b>${esc(fmt(c.a))} ريال</b><small>${esc(srcTxt('reqValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من قيمة الطلب — الدراسة ${c.d>0?'أعلى':'أقل'}</small></div>`:''}</div>`:`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':(c.a==null&&c.b==null?'لم تُقرأ القيمتان':c.a==null?'لم تُقرأ قيمة المشروع من نموذج الطلب':'لم تُقرأ قيمة المشروع من دراسة الجدوى')+' — يمكنك إدخالها من «تعديل القيمتين يدوياً».'):'تُملأ تلقائياً عند رفع دراسة الجدوى ونموذج طلب التمويل.'}</div>`);
   ['feasValue','reqValue'].forEach(id=>{const e=$('c_'+id);if(!e)return;e.disabled=!!approved;if(document.activeElement!==e){const n=numV(id);e.value=n!=null?fmt(n):F[id].v||'';}});}
 }
 $('slots').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)return;const n=lat(e.target.value).replace(/[,،\s]/g,'');F[id]={v:n===''?'':isNaN(+n)?e.target.value:String(+n),src:null,note:'',man:true};dirty=true;evaluate();});
@@ -980,15 +1033,20 @@ $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.write
 $('approve').addEventListener('click',()=>{if(approved)approved=null;else{const n=new Date();approved=`${n.getFullYear()}/${String(n.getMonth()+1).padStart(2,'0')}/${String(n.getDate()).padStart(2,'0')} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;}renderFields();renderResult();dirty=true;say(approved?'اعتُمدت النتيجة، والحقول مقفلة. ألغِ الاعتماد لتعديلها.':'أُلغي الاعتماد — يمكنك التعديل.');saveAnalysis();});
 
 /* ---------- التحليل ---------- */
-$('analyze').addEventListener('click',async()=>{
- const all=SLOTS.flatMap(s=>files[s.id]).filter(f=>!f.ghost);let i=0;$('analyze').disabled=true;
- for(const f of all){i++;$('prog').textContent=`جارٍ قراءة ${i} من ${all.length}: ${f.name}`;await readFile(f,t=>$('prog').textContent=t);renderSlots();}
- dirty=true;
- approved=null;extract();renderFields();evaluate();
- const bad=all.filter(f=>f.err).length;
- $('prog').textContent=`اكتملت القراءة: ${all.length-bad} ملف مقروء`+(bad?`، و${bad} تعذّرت قراءته (موضّح في مربعه)`:'')+'. راجع البيانات أدناه.';
- $('analyze').disabled=false;$('groups').scrollIntoView({behavior:'smooth',block:'start'});
-});
+let busy=false,again=false;
+async function runAnalysis(full){
+ if(busy){again=true;return;}busy=true;$('analyze').disabled=true;let count=0,bad=0;
+ do{again=false;
+  const all=SLOTS.flatMap(s=>files[s.id]).filter(f=>!f.ghost&&f.file&&(full||(!f.pages&&!f.err)));full=false;let i=0;
+  all.forEach(f=>f.reading=true);renderSlots();
+  for(const f of all){i++;$('prog').textContent=`جارٍ قراءة ${i} من ${all.length}: ${f.name}`;await readFile(f,t=>$('prog').textContent=t);f.reading=false;count++;if(f.err)bad++;renderSlots();}
+ }while(again);
+ dirty=true;approved=null;extract();renderFields();evaluate();
+ $('prog').textContent=`اكتملت القراءة: ${count-bad} ملف مقروء`+(bad?`، و${bad} تعذّرت قراءته (موضّح في مربعه)`:'')+'. راجع البيانات أدناه.';
+ busy=false;renderSlots();
+}
+$('analyze').addEventListener('click',async()=>{await runAnalysis(true);$('groups').scrollIntoView({behavior:'smooth',block:'start'});});
+$('resetOrder').addEventListener('click',()=>{order=[...DEF_ORDER];saveOrder();renderSlots();tileMsg('أُعيد الترتيب الافتراضي');});
 $('reset').addEventListener('click',()=>{if(leave())newAnalysis();});
 $('sample').addEventListener('click',()=>{
  blankF();approved=null;const S='بيانات مثال للتجربة';
