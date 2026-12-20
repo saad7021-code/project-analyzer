@@ -173,6 +173,7 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
 .cmpVals>div{background:#fff;border-radius:10px;padding:8px 10px;display:grid;gap:2px;color:#14211a}
 .cmpVals span{font-size:12.5px;color:#566a5f}.cmpVals b{font-size:18px;font-variant-numeric:tabular-nums}.cmpVals small{font-size:11.5px;color:#566a5f;overflow-wrap:anywhere}
 .cmp .s{font-size:13px;color:var(--ink)}
+.sumchk{font-size:13.5px;font-weight:600;border-radius:10px;padding:8px 10px;background:#fff}.sumchk.ok{color:var(--g)}.sumchk.bad{color:var(--r)}
 .cmpIn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
 .cmpIn label{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink)}
 .cmpIn input{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;direction:ltr;text-align:right}
@@ -279,13 +280,20 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
 #vBody table{border-collapse:collapse;background:#fff;color:#111;font-size:14px}#vBody td,#vBody th{border:1px solid #ccd;padding:4px 8px}
 #vBody .scroll{width:100%;overflow:auto}#vBody h4{justify-self:start;margin:6px 0 0;color:var(--acc)}
 #vBody pre{white-space:pre-wrap;width:100%;background:#fff;color:#111;padding:14px;border-radius:8px}
+.vtabs{display:flex;gap:4px;background:rgba(255,255,255,.15);border-radius:12px;padding:3px}
+.vhead .vtabs button{background:transparent;color:#fff;min-height:36px;padding:6px 12px}
+.vhead .vtabs button[aria-selected=true]{background:#fff;color:var(--hd)}
+.vtext{width:100%;max-width:860px;display:grid;gap:12px}
+.vtext section{background:#fff;color:#111;border-radius:10px;padding:14px 18px}
+.vtext h4{margin:0 0 8px;color:var(--acc);font-size:14px}
+.vtext p{margin:0;direction:rtl;text-align:right;unicode-bidi:plaintext;font-family:"IBM Plex Sans Arabic","Noto Naskh Arabic",Tahoma,sans-serif;font-size:15.5px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
 .vmsg{margin:0;color:var(--mute);font-size:14px;text-align:center}.vmsg.bad{color:var(--r);font-weight:600;padding:30px 10px}.vmsg.pgno{font-size:12.5px}
 .flist .fbtns{display:flex;gap:2px;flex:none}
 .flist .fbtns .opn{color:var(--acc);font-weight:600}
 </style>
 <div id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="vName">
   <div class="vbox">
-    <div class="vhead"><h3 id="vName"></h3><a id="vTab" href="#" target="_blank" rel="noopener" hidden>فتح في تبويب جديد</a><button type="button" id="vClose">إغلاق ✕</button></div>
+    <div class="vhead"><h3 id="vName"></h3><div class="vtabs" role="tablist"><button type="button" id="vShowFile" role="tab" aria-selected="true">الملف</button><button type="button" id="vShowText" role="tab" aria-selected="false">النص المستخرج</button></div><a id="vTab" href="#" target="_blank" rel="noopener" hidden>فتح في تبويب جديد</a><button type="button" id="vClose">إغلاق ✕</button></div>
     <div id="vBody"></div>
   </div>
 </div>
@@ -330,10 +338,10 @@ const FIELDS=[
  {g:'بيانات الجهة',id:'licExp',l:'تاريخ انتهاء رخصة الجهة',t:'date'},
  {g:'بيانات الجهة',id:'licStatus',l:'حالة رخصة الجهة',t:'sel',o:[U,'سارية','منتهية']},
  {g:'المشروع والتمويل',id:'ptype',l:'نوع المشروع',t:'sel',o:[U,'بناء','شراء','إسناد حكومي']},
- {g:'المشروع والتمويل',id:'value',l:'قيمة المشروع الإجمالية (ريال)',t:'num'},
+ {g:'المشروع والتمويل',id:'value',l:'تكلفة المشروع الإجمالية (ريال)',t:'num'},
  {g:'المشروع والتمويل',id:'pct',l:'نسبة التمويل',t:'pct',def:70},
  {g:'المشروع والتمويل',id:'years',l:'مدة السداد (سنوات)',t:'num',def:5},
- {g:'المشروع والتمويل',id:'requested',l:'المبلغ المطلوب في الطلب (ريال)',t:'num'},
+ {g:'المشروع والتمويل',id:'requested',l:'مبلغ التمويل (ريال)',t:'num'},
  {g:'المشروع والتمويل',id:'own',l:'المبلغ المتوفر لدى الجهة / مساهمة الجهة (ريال)',t:'num'},
  {g:'دخل المشروع',id:'income',l:'صافي دخل المشروع السنوي المتوقع (ريال)',t:'num'},
  {g:'دخل المشروع',id:'gross',l:'إجمالي الإيرادات السنوية من دراسة الجدوى (ريال)',t:'num'},
@@ -351,8 +359,8 @@ const FIELDS=[
  {g:'شروط نوع المشروع',id:'leaseRent',l:'إجمالي الأجرة السنوية في عقود الإيجار (ريال)',t:'num',only:['شراء','بناء']},
  {g:'شروط نوع المشروع',id:'govc',l:'العقد الحكومي',t:'sel',o:[U,'عقد مع جهة حكومية','عقد من الباطن','لا يوجد'],only:['إسناد حكومي']},
  {g:'مجلس الإدارة',id:'board',l:'أسماء أعضاء مجلس الإدارة (اسم في كل سطر)',t:'area',rows:6},
- {g:'توافق دراسة الجدوى مع طلب التمويل',id:'reqValue',l:'قيمة المشروع في نموذج طلب التمويل (ريال)',t:'num'},
- {g:'توافق دراسة الجدوى مع طلب التمويل',id:'feasValue',l:'قيمة المشروع في دراسة الجدوى (ريال)',t:'num'}
+ {g:'توافق دراسة الجدوى مع طلب التمويل',id:'reqValue',l:'تكلفة المشروع الإجمالية في نموذج طلب التمويل (ريال)',t:'num'},
+ {g:'توافق دراسة الجدوى مع طلب التمويل',id:'feasValue',l:'تكلفة المشروع الإجمالية في دراسة الجدوى (ريال)',t:'num'}
 ];
 const files={};SLOTS.forEach(s=>files[s.id]=[]);
 let F={};let approved=null;
@@ -384,10 +392,10 @@ function slotTile(s){return `<div class="tile ${files[s.id].length?'has':''} ${s
   ${INS_SLOTS.includes(s.id)?`<div class="ins" id="ins_${s.id}" aria-live="polite"></div>`:''}
  </div>`;}
 function matchTile(){return `<div class="tile has mtile" data-s="match">${mover('match')}
-  <div class="thead"><h3>⚖️ تطابق المشروع</h3><span class="tag">يُحسب تلقائياً من دراسة الجدوى ونموذج طلب التمويل</span></div>
+  <div class="thead"><h3>⚖️ تطابق المشروع</h3><span class="tag">مقارنة تكلفة المشروع الإجمالية في دراسة الجدوى مع نموذج طلب التمويل — تُحسب تلقائياً</span></div>
   <div class="cmp" id="cmpBox"><div id="cmpOut" aria-live="polite"></div></div>
-  <details class="cmpEdit"><summary>تعديل القيمتين يدوياً (عند الحاجة فقط)</summary><div class="cmpIn"><label>قيمة المشروع في دراسة الجدوى (ريال)<input id="c_feasValue" data-cf="feasValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label>
-   <label>قيمة المشروع في نموذج طلب التمويل (ريال)<input id="c_reqValue" data-cf="reqValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label></div></details>
+  <details class="cmpEdit"><summary>تعديل القيمتين يدوياً (عند الحاجة فقط)</summary><div class="cmpIn"><label>تكلفة المشروع الإجمالية في دراسة الجدوى (ريال)<input id="c_feasValue" data-cf="feasValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label>
+   <label>تكلفة المشروع الإجمالية في نموذج طلب التمويل (ريال)<input id="c_reqValue" data-cf="reqValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label></div></details>
  </div>`;}
 function renderSlots(){
  const op=$('slots').querySelector('details.cmpEdit')?.open;
@@ -421,13 +429,22 @@ $('slots').addEventListener('drop',e=>{const t=e.target.closest('.tile');if(!t)r
  clearDrop();if(SLOTNAME[t.dataset.s]&&e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)addFiles(t.dataset.s,e.dataTransfer.files);});
 
 /* ---------- معاينة الملف المرفوع (داخل المتصفح فقط) ---------- */
-let viewUrl=null,viewToken=0;
-function closeViewer(){viewToken++;$('viewer').hidden=true;$('vBody').innerHTML='';if(viewUrl){URL.revokeObjectURL(viewUrl);viewUrl=null;}document.body.style.overflow='';if(lastViewBtn&&document.contains(lastViewBtn))lastViewBtn.focus();}
+let viewUrl=null,viewToken=0,viewDoc=null;
+const dropViewDoc=()=>{if(viewDoc){try{viewDoc.destroy();}catch(e){}viewDoc=null;}};
+function closeViewer(){viewToken++;dropViewDoc();$('viewer').hidden=true;$('vBody').innerHTML='';if(viewUrl){URL.revokeObjectURL(viewUrl);viewUrl=null;}document.body.style.overflow='';if(lastViewBtn&&document.contains(lastViewBtn))lastViewBtn.focus();}
 let lastViewBtn=null;
 const SAFE_TAGS={P:'p',H1:'h3',H2:'h3',H3:'h4',H4:'h4',H5:'h4',H6:'h4',UL:'ul',OL:'ol',LI:'li',TABLE:'table',THEAD:'thead',TBODY:'tbody',TR:'tr',TD:'td',TH:'th',STRONG:'strong',B:'strong',EM:'em',I:'em',BR:'br'};
 function safeCopy(src,dst){for(const n of src.childNodes){if(n.nodeType===3){dst.append(n.textContent);continue;}if(n.nodeType!==1)continue;const t=SAFE_TAGS[n.tagName];if(t){const e=document.createElement(t);if((t==='td'||t==='th')&&n.colSpan>1)e.colSpan=Math.min(n.colSpan,20);dst.append(e);if(t!=='br')safeCopy(n,e);}else safeCopy(n,dst);}}
 function vMsg(t,cls=''){const p=document.createElement('p');p.className='vmsg '+cls;p.textContent=t;return p;}
+let viewFile=null;
+function showText(){const f=viewFile;if(!f||!f.pages)return;viewToken++;setTabs('text');
+ const box=document.createElement('div');box.className='vtext';
+ f.pages.forEach((pg,i)=>{const sec=document.createElement('section');const h=document.createElement('h4');h.textContent=(f.kind==='xlsx'?'ورقة «'+f.sheets[i]+'»':'صفحة '+(i+1))+(f.ocrPages&&f.ocrPages.includes(i+1)?' — قراءة ضوئية':'');sec.append(h);
+  pg.lines.forEach(l=>{const p=document.createElement('p');p.dir='auto';p.textContent=l.text;sec.append(p);});if(pg.lines.length)box.append(sec);});
+ $('vBody').replaceChildren(box.childNodes.length?box:vMsg('لا يوجد نص مستخرج من هذا الملف.'));$('vBody').scrollTop=0;}
+function setTabs(w){$('vShowFile').setAttribute('aria-selected',w==='file');$('vShowText').setAttribute('aria-selected',w==='text');}
 async function openViewer(f,btn){
+ viewFile=f;$('vShowText').hidden=!(f&&f.pages);$('vShowFile').hidden=!(f&&f.pages);setTabs('file');
  lastViewBtn=btn;const tok=++viewToken;
  if(!f||!f.file){$('vName').textContent=f?f.name:'';$('vBody').replaceChildren(vMsg('الملف غير متاح للمعاينة في هذا الوضع — الملف الأصلي غير مخزّن. ارفعه من جديد في مربعه لمعاينته.','bad'));$('vTab').hidden=true;$('viewer').hidden=false;$('vClose').focus();return;}
  const name=f.name||f.file.name,n=name.toLowerCase();
@@ -441,7 +458,7 @@ async function openViewer(f,btn){
  try{
   if(n.endsWith('.pdf')){
    const lib=window.pdfjsLib;if(!lib)throw 0;if(!lib.GlobalWorkerOptions.workerSrc)lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-   const doc=await lib.getDocument({data:new Uint8Array(await f.file.arrayBuffer()),isEvalSupported:false,cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'}).promise;if(stale())return;
+   const doc=await lib.getDocument({data:new Uint8Array(await f.file.arrayBuffer()),isEvalSupported:false,disableFontFace:true,cMapUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'}).promise;if(stale()){doc.destroy();return;}dropViewDoc();viewDoc=doc;
    body.replaceChildren();const max=Math.min(doc.numPages,40);
    if(doc.numPages>max)body.append(vMsg(`تُعرض أول ${max} صفحة من ${doc.numPages} — افتح الملف في تبويب جديد لرؤية الباقي.`));
    for(let p=1;p<=max;p++){const pg=await doc.getPage(p);if(stale())return;
@@ -462,6 +479,8 @@ async function openViewer(f,btn){
  }catch(e){if(!stale())body.replaceChildren(vMsg('تعذّرت معاينة الملف داخل الصفحة (قد يكون تالفاً أو محمياً). جرّب «'+tab.textContent+'».','bad'));}
 }
 $('vClose').addEventListener('click',closeViewer);
+$('vShowText').addEventListener('click',showText);
+$('vShowFile').addEventListener('click',()=>{if(viewFile)openViewer(viewFile,lastViewBtn);});
 $('viewer').addEventListener('click',e=>{if(e.target.id==='viewer')closeViewer();});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewer').hidden)closeViewer();});
 $('slots').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;const[s,i]=b.dataset.view.split(':');openViewer(files[s][+i],b);});
@@ -470,6 +489,8 @@ $('slots').addEventListener('click',e=>{const b=e.target.closest('[data-view]');
 /* كل ملف يتحول إلى صفحات، وكل صفحة إلى أسطر، وكل سطر إلى خلايا لها موضع أفقي (x0..x1) لفهم الجداول */
 const KEYW=['جمعية','الجمعية','المشروع','ريال','إجمالي','الإيرادات','تاريخ','رخصة','عقد','مجلس','الإدارة','قيمة','السنوي','التمويل','شركة','الأرض','اسم','مدة','نسبة','طلب','رئيس','عضو','أمين','الأجرة','سنوات','أعضاء','نائب'];
 const score=s=>KEYW.reduce((a,w)=>a+(s.split(w).length-1),0);
+const COMMON=new Set(['من','في','على','إلى','الى','عن','مع','أن','ان','التي','الذي','هذا','هذه','ريال','كما','حيث','بين','كل','عدد','نسبة','قيمة','إجمالي','اجمالي','مليون','ألف','سنة','المشروع','الجمعية','تكلفة','مبلغ','التمويل']);
+const lineScore=t=>t.split(/[\s|:،,.()]+/).reduce((a,w)=>a+(COMMON.has(w)?2:0)+(/^(?:وال|بال|لل|ال)[\u0621-\u064A]{2,}/.test(w)?1:0)-(/[\u0621-\u064A]{2,}لا$/.test(w)?1:0),0)+score(t);
 const revLine=l=>Array.from(l).reverse().join('').replace(/[0-9٠-٩][0-9٠-٩.,٫٬\/\-:]*[0-9٠-٩]/g,m=>Array.from(m).reverse().join(''));
 const norm=t=>String(t||'').normalize('NFKC').replace(/\u0640/g,'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ \t\u00a0]+/g,' ').trim();
 const HAS_AR=/[\u0600-\u06FF]/;
@@ -480,10 +501,14 @@ function mkLine(cells){
 }
 function mkPage(lines){lines=lines.filter(l=>l.text);return {lines,text:lines.map(l=>l.text).join('\n')};}
 /* تجميع عناصر سطر (كلمات بإحداثياتها) في خلايا حسب الفراغات بينها */
+const NUMI=/^[\d٠-٩.,٬٫%٪()\-+\/]+$/;
 function itemsToLine(items,rev){
  const ar=items.some(i=>HAS_AR.test(i.s));
  items=items.map(i=>({...i,s:rev?revLine(i.s):i.s})).sort((a,b)=>ar?b.x1-a.x1:a.x0-b.x0);
  const h=Math.max(4,...items.map(i=>i.h||8));const cells=[];
+ /* في السطر العربي تُرتَّب أجزاء الرقم الواحد (3 , 403 , 349) من اليسار لليمين حتى لا ينقلب الرقم */
+ if(ar){const out=[];let run=[];const fl=()=>{if(run.length>1)run.sort((a,b)=>a.x0-b.x0);out.push(...run);run=[];};
+  for(const it of items){const p=run[run.length-1];if(NUMI.test(it.s.trim())&&(!p||p.x0-it.x1<h*0.6))run.push(it);else{fl();if(NUMI.test(it.s.trim()))run.push(it);else out.push(it);}}fl();items=out;}
  for(const it of items){const c=cells[cells.length-1];
   const gap=c?(ar?c.x0-it.x1:it.x0-c.x1):Infinity;
   if(c&&gap<h*0.9){c.s+=(gap>h*0.12?' ':'')+it.s;c.x0=Math.min(c.x0,it.x0);c.x1=Math.max(c.x1,it.x1);}
@@ -495,18 +520,53 @@ function rowsFromItems(items){
  items.forEach(it=>{let r=rows.find(r=>Math.abs(r.y-it.y)<Math.max(3,(it.h||8)*0.45));if(!r){r={y:it.y,it:[]};rows.push(r);}r.it.push(it);});
  return rows;
 }
+/* إصلاح العربية في PDF: بعض الخطوط ترسم حرفين بحرف واحد (لا، لم، في، ما، شر…). عند قلب السطر من اليمين لليسار
+   تنعكس حروف هذا الرمز فيظهر «يف» بدل «في» و«املشروع» بدل «المشروع». نقرأ الرموز كما رُسمت ونبني الكلمة الصحيحة رمزاً رمزاً. */
+async function ligatureMap(pg,gen){
+ const map=new Map();map.gen=gen;
+ try{const O=window.pdfjsLib.OPS;const ol=await pg.getOperatorList();let word=[];
+  const flush=()=>{if(word.length){const u=word.map(g=>g.unicode||'');const vis=u.join('');
+    /* الأرقام في سياق عربي قد تنقلب مجموعاتها (998,611,3 بدل 3,611,998): نحفظ الشكل المرسوم الصحيح */
+    if(/^[\d.,()%\-]+$/.test(vis)&&/\d[.,]\d/.test(vis)){const bad=vis.split(/([.,])/).reverse().join('');if(bad!==vis){map.set(bad,vis);map.gen=map.gen||{};map.gen[bad]=(map.gen[bad]||0)+1;}}
+    if(u.some(x=>x.length>1&&HAS_AR.test(x))){
+    const bad=norm(Array.from(u.join('')).reverse().join('')),good=norm(u.slice().reverse().join(''));if(bad!==good&&HAS_AR.test(bad)){map.set(bad,good);map.gen=map.gen||{};map.gen[bad]=(map.gen[bad]||0)+1;}}}word=[];word.isNum=undefined;};
+  const TXT=[O.showText,O.showSpacedText,O.nextLineShowText,O.nextLineSetSpacingShowText];
+  ol.fnArray.forEach((fn,i)=>{if(fn===O.beginText||fn===O.endText){flush();return;}if(!TXT.includes(fn))return;
+   (ol.argsArray[i][0]||[]).filter(g=>g&&typeof g==='object').forEach(g=>{const u=g.unicode||'';if(g.isSpace||/^\s+$/.test(u)){flush();return;}
+    const dg=/^[\d.,()%\-]+$/.test(u);if(word.length&&dg!==word.isNum)flush();word.isNum=dg;word.push(g);});});flush();
+ }catch(e){}
+ return map;
+}
+/* للكلمات التي لم تُرسم كاملة في موضع واحد: نجرّب إرجاع الحرفين المركّبين لمكانهما ونقبل النتيجة فقط إذا كان جذرها موجوداً في الملف نفسه */
+const stemAr=w=>w.replace(/^(?:وال|بال|فال|كال|لل|ال|و|ب|ف|ك|ل)/,'').replace(/(?:يات|ية|ات|ين|ون|يا|ة|ي|ه|ا)$/,'');
+function withVocab(map,raw,gen){
+ /* نقبل التصحيح فقط إذا كان عدد مرات رسمه بالحرف المركّب يقارب عدد مرات ظهور الشكل الخاطئ في النص؛ هذا يمنع قلب كلمات صحيحة مثل «من» */
+ const cnt={};raw.forEach(items=>items.forEach(it=>norm(it.str).split(/\s+/).forEach(w=>{if(map.has(w))cnt[w]=(cnt[w]||0)+1;})));
+ [...map.keys()].forEach(k=>{if(gen&&cnt[k]&&(gen[k]||0)<cnt[k]*0.5)map.delete(k);});
+ const ligs=new Set();map.forEach((good,bad)=>{if(!HAS_AR.test(good))return;for(let i=0;i<good.length-1;i++){const pr=good.slice(i,i+2);if(/^[\u0621-\u064A]{2}$/.test(pr)&&bad.includes(pr[1]+pr[0])&&!bad.includes(pr))ligs.add(pr);}});
+ const vocab=new Set();map.forEach(g=>{if(HAS_AR.test(g))vocab.add(g);});
+ map.ligs=[...ligs];map.vocab=vocab;return map;
+}
+const fixLig=(s,map)=>!map||!map.size?s:s.split(/(\s+)/).map(w=>{if(map.has(w))return map.get(w);
+ const m=w.match(/^([^\u0600-\u06FF]*)(.*?)([^\u0600-\u06FF]*)$/);if(!m)return w;if(map.has(m[2]))return m[1]+map.get(m[2])+m[3];
+ if(map.ligs&&map.ligs.length&&m[2].length>2){let c=m[2];for(const pr of map.ligs){const r=pr[1]+pr[0];if(c.includes(r))c=c.split(r).join(pr);}
+  if(c!==m[2]&&map.vocab.has(c)&&!map.vocab.has(m[2]))return m[1]+c+m[3];}
+ return w;}).join('');
 let pdfLib=null;
 function pdfjs(){const lib=window.pdfjsLib;if(!lib)throw new Error('تعذّر تحميل قارئ PDF في المتصفح');if(!lib.GlobalWorkerOptions.workerSrc)lib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return lib;}
 async function readPdf(f,prog){
- const doc=await pdfjs().getDocument({data:new Uint8Array(await f.file.arrayBuffer()),isEvalSupported:false}).promise;
+ const doc=await pdfjs().getDocument({data:new Uint8Array(await f.file.arrayBuffer()),isEvalSupported:false,disableFontFace:true}).promise;
  const pages=[];const needOcr=[];
+ /* المرور الأول: النصوص الخام وخريطة الحروف المركّبة لكل الملف */
+ const raw=[],docMap=new Map(),docGen={};
+ for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);raw.push((await pg.getTextContent()).items);(await ligatureMap(pg,docGen)).forEach((v,k)=>docMap.set(k,v));prog&&prog(`تحليل خطوط ${f.name} — صفحة ${p} من ${doc.numPages}`);}
+ const fixW=withVocab(docMap,raw,docGen);
  for(let p=1;p<=doc.numPages;p++){
-  const pg=await doc.getPage(p);const tc=await pg.getTextContent();const vp=pg.getViewport({scale:1});
-  const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:norm(it.str),x0:it.transform[4],x1:it.transform[4]+(it.width||0),y:it.transform[5],h:Math.abs(it.transform[3])||it.height||8}));
+  const tc={items:raw[p-1]};
+  const items=tc.items.filter(it=>it.str&&it.str.trim()).map(it=>({s:fixLig(norm(it.str),fixW),x0:it.transform[4],x1:it.transform[4]+(it.width||0),y:it.transform[5],h:Math.abs(it.transform[3])||it.height||8}));
   const rows=rowsFromItems(items).sort((a,b)=>b.y-a.y);
-  const plain=rows.map(r=>itemsToLine(r.it,false));const revd=rows.map(r=>itemsToLine(r.it,true));
-  const t1=plain.map(l=>l.text).join('\n'),t2=revd.map(l=>l.text).join('\n');
-  const page=mkPage(score(t2)>score(t1)?revd:plain);
+  /* اتجاه كل سطر يُختار وحده: يُقلب السطر فقط إذا صار نصه العربي أصح */
+  const page=mkPage(rows.map(r=>{const a=itemsToLine(r.it,false);if(!HAS_AR.test(a.text))return a;const b=itemsToLine(r.it,true);return lineScore(b.text)>lineScore(a.text)?b:a;}));
   pages.push(page);
   if(page.text.replace(/\s/g,'').length<15)needOcr.push(p);
   prog&&prog(`قراءة ${f.name} — صفحة ${p} من ${doc.numPages}`);
@@ -517,11 +577,13 @@ async function readPdf(f,prog){
   for(let k=0;k<list.length;k++){
    const p=list[k];const pg=await doc.getPage(p);const w0=pg.getViewport({scale:1}).width;
    const render=async m=>{const vp=pg.getViewport({scale:Math.min(5,1100/w0*m)});const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:g,viewport:vp}).promise;return cv;};
-   pages[p-1]=await ocrImage(render,pct=>prog&&prog(`قراءة ضوئية (OCR) لـ ${f.name} — صفحة ${p} (${k+1} من ${list.length}) — ${Math.round(pct*100)}%`),[2,3,1.5]);
-   f.ocrPages=(f.ocrPages||[]).concat(p);
+   const orig=pages[p-1];const oc=await ocrImage(render,pct=>prog&&prog(`قراءة ضوئية (OCR) لـ ${f.name} — صفحة ${p} (${k+1} من ${list.length}) — ${Math.round(pct*100)}%`),[2,3,1.5]);
+   if(orig.text.replace(/\s/g,'').length&&(oc.conf<60||oc.text.length<orig.text.length))continue;
+   pages[p-1]=oc;f.ocrPages=(f.ocrPages||[]).concat(p);
   }
   if(needOcr.length>OCR_MAX)f.ocrNote=`قُرئت ضوئياً أول ${OCR_MAX} صفحات ممسوحة فقط من ${needOcr.length}`;
  }
+ try{await doc.destroy();}catch(e){}/* تحرير خطوط الملف حتى لا تتداخل مع خطوط المعاينة */
  return pages;
 }
 /* القراءة الضوئية العربية داخل المتصفح (Tesseract) — الملف لا يغادر الجهاز؛ يُحمَّل نموذج اللغة فقط */
@@ -595,8 +657,8 @@ const MONTHS={'محرم':[1,'h'],'صفر':[2,'h'],'ربيع الأول':[3,'h'],
 const MON_RE=new RegExp('(\\d{1,2})\\s*('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).join('|')+')\\s*(\\d{4})');
 function numsIn(s,min=1000){
  s=lat(s).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
- const out=[];const re=/\(?(\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\)?\s*(%|٪|في\s*المئة|بالمئة)?\s*(?:ريال\s*)?(مليار|مليون|ملايين|ألف|الف|آلاف|الاف|million|m\b|thousand|k\b)?/gi;let m;
- while((m=re.exec(s))){if(m[2])continue;let raw=m[1];let v=parseFloat(raw.replace(/[,،]/g,''));const u=(m[3]||'').toLowerCase();
+ const out=[];const re=/\(?(\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}(?![\d])|\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\)?\s*(%|٪|في\s*المئة|بالمئة)?\s*(?:ريال\s*)?(مليار|مليون|ملايين|ألف|الف|آلاف|الاف|million|m\b|thousand|k\b)?/gi;let m;
+ while((m=re.exec(s))){if(m[2])continue;let raw=m[1];if(/^\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}$/.test(raw))raw=raw.split(/[,،]/).reverse().join(',');let v=parseFloat(raw.replace(/[,،]/g,''));const u=(m[3]||'').toLowerCase();
   if(u==='مليار')v*=1e9;else if(/^(مليون|ملايين|million|m)$/.test(u))v*=1e6;else if(u)v*=1e3;
   if(!u&&!/[,،.]/.test(raw)&&/^\d{4}$/.test(raw)&&((v>=1380&&v<=1500)||(v>=1980&&v<=2100)))continue;
   if(v>=min)out.push(v);}
@@ -699,9 +761,30 @@ function entityFrom(slot){
  return out;
 }
 const AR2=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
-const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)?|قيمة\s*(?:ال)?مشروع|تكلفة\s*(?:ال)?مشروع|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)/i,
- /(?:إجمالي|اجمالي)\s*(?:ال)?تكاليف(?:\s*(?:ال)?استثمارية)?|(?:ال)?تكاليف\s*(?:ال)?استثمارية|قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية|Total\s*(?:Cost|Investment)/i];
-const REQ_T=[/(?:ال)?مبلغ\s*(?:ال)?(?:تمويل\s*)?(?:ال)?مطلوب|(?:مبلغ|قيمة)\s*(?:ال)?(?:تمويل|قرض)\s*(?:ال)?مطلوب|(?:ال)?تمويل\s*(?:ال)?مطلوب|Requested\s*(?:Amount|Financing|Loan)|Loan\s*Amount/i,/قيمة\s*(?:ال)?(?:قرض|تمويل)|مبلغ\s*(?:ال)?(?:قرض|تمويل)/i];
+/* تكلفة المشروع الإجمالية — عبارات صريحة فقط حتى لا تُخلط بمبلغ التمويل أو مساهمة الجمعية أو التكاليف التشغيلية */
+const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع|استثمار|استثمارية|إنشاء|انشاء)|(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)\s*(?:ال)?(?:إجمالية|اجمالية|كلية|كاملة)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)|(?:ال)?(?:تكلفة|تكاليف)\s*(?:ال)?استثمارية(?:\s*(?:ال)?(?:إجمالية|اجمالية|كلية))?(?:\s*(?:لل)?مشروع)?|(?:إجمالي|اجمالي)\s*(?:ال)?استثمار|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)|Total\s*Investment/i,
+ /قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية\s*(?:لل)?مشروع/i];
+const NOT_COST=/مساهمة|ذاتي|المتوفر|المتوافر|مطلوب|مبلغ\s*(?:ال)?تمويل|(?:ال)?قرض|حصة|تشغيل|سنوي|شهري|يومي|بضاعة|إيراد|ايراد|تراكمي|تدفقات|مضاف|عائد/;
+const notCost=(w,m)=>{const c=cellAt(w.L,m.index);const a=Math.max(c.a,m.index-30),b=Math.min(c.b,m.index+m[0].length+18);return NOT_COST.test(w.L.text.slice(a,m.index)+' '+w.L.text.slice(m.index+m[0].length,b));};
+/* إجمالي جدول «التكاليف الاستثمارية» إذا لم يُذكر الرقم بجانب العنوان */
+function tableTotal(slot){const out=[];
+ for(const w of walk([slot])){if(!/^(?:\d[\d\-.]*\s*)?(?:ال)?(?:تكاليف|تكلفة)\s*(?:ال)?(?:استثمارية|مشروع|إنشاء|انشاء)/.test(w.L.cells[0]?.s||w.line))continue;
+  for(let k=w.i+1;k<Math.min(w.ls.length,w.i+40);k++){const L=w.ls[k];if(/^(?:\d[\d\-.]*\s*)?(?:ال)?(?:تكاليف|إيرادات|ايرادات)\s/.test(L.cells[0]?.s||'')&&k>w.i+2)break;
+   if(/^(?:ال)?(?:إجمالي|اجمالي|مجموع|المجموع|الاجمالي)\s*(?:ال)?(?:عام|كلي|تكاليف|التكاليف)?\s*$/.test(L.cells[0]?.s||'')||/^(?:ال)?(?:إجمالي|اجمالي|مجموع)$/.test((L.cells[L.cells.length-1]||{}).s||'')){
+    const n=numsIn(L.text,1000);if(n.length){if(!out.some(o=>sameNum(o.v,n[0])))out.push({v:n[0],src:srcOf({...w,p:w.p})+' · إجمالي جدول التكاليف الاستثمارية'});break;}}}}
+ return out;}
+/* يختار تكلفة المشروع من بين القيم المحتملة: المطابقة لمجموع التمويل والمساهمة أولاً، ويستبعد ما يساوي التمويل أو المساهمة */
+function pickCost(list,req,own){
+ if(!list.length)return {list,note:''};
+ const S=req!=null&&own!=null?req+own:null;
+ if(S!=null){const hit=list.find(c=>Math.abs(c.v-S)<=1);if(hit)return {list:[hit],note:'تساوي مبلغ التمويل + مساهمة الجمعية'};}
+ const kept=list.filter(c=>!(req!=null&&Math.abs(c.v-req)<=1)&&!(own!=null&&Math.abs(c.v-own)<=1));
+ if(!kept.length)return {list:[],note:'القيم المقروءة تساوي مبلغ التمويل أو مساهمة الجمعية وليست تكلفة المشروع الإجمالية — أدخلها يدوياً'};
+ if(kept.length>1&&req!=null){const big=kept.filter(c=>c.v>req);if(big.length===1)return {list:big,note:'استُبعدت قيم أصغر من مبلغ التمويل'};}
+ if(kept.length>1){const mx=Math.max(...kept.map(c=>c.v)),mn=Math.min(...kept.map(c=>c.v));if(mx/mn<=1.02){const exact=kept.slice().sort((x,y)=>(y.v%1000!==0)-(x.v%1000!==0))[0];return {list:[exact],note:'القيمة الدقيقة؛ ذُكرت في موضع آخر مقرّبة ('+kept.filter(c=>c!==exact).map(c=>fmt(c.v)).join('، ')+')'};}}
+ return {list:kept,note:kept.length<list.length?'استُبعدت قيم تساوي مبلغ التمويل أو المساهمة':''};
+}
+const REQ_T=[/مبلغ\s*(?:ال)?تمويل(?!\s*(?:ال)?(?:ذاتي|من\s*(?:ال)?(?:جهة|جمعية)))|(?:ال)?مبلغ\s*(?:ال)?(?:تمويل\s*)?(?:ال)?مطلوب|(?:مبلغ|قيمة)\s*(?:ال)?(?:تمويل|قرض)\s*(?:ال)?مطلوب|(?:ال)?تمويل\s*(?:ال)?مطلوب|Requested\s*(?:Amount|Financing|Loan)|Loan\s*Amount/i,/قيمة\s*(?:ال)?(?:قرض|تمويل)|مبلغ\s*(?:ال)?(?:قرض|تمويل)/i];
 const OWN_T=[/(?:ال)?مبلغ\s*(?:ال)?(?:متوفر|متوافر|المتوفر|المتوافر)(?:\s*(?:لدى|عند)\s*(?:ال)?(?:جهة|جمعية|شركة))?|مساهمة\s*(?:ال)?(?:جهة|جمعية|شركة)|(?:ال)?مساهمة\s*(?:ال)?ذاتية|(?:ال)?تمويل\s*(?:ال)?ذاتي|حصة\s*(?:ال)?(?:جهة|جمعية|شركة)|Own\s*Contribution|Self[\s-]*Funding/i];
 const INC_T=[/(?:صافي\s*)?(?:ال)?دخل\s*(?:ال)?مشروع(?:\s*(?:ال)?سنوي)?(?:\s*(?:ال)?متوقع)?|(?:ال)?دخل\s*(?:ال)?سنوي(?:\s*(?:ال)?متوقع)?(?:\s*لل?مشروع)?|(?:ال)?دخل\s*(?:ال)?متوقع|(?:Expected\s*)?(?:Annual\s*)?(?:Net\s*)?Income|Project\s*Income/i,
  /(?:ال)?عائد\s*(?:ال)?سنوي(?:\s*(?:ال)?متوقع)?|صافي\s*(?:ال)?(?:دخل|إيراد|ايراد|ربح|عائد|التدفق\s*النقدي)(?:\s*(?:ال)?سنوي)?|(?:ال)?إيراد\s*(?:ال)?سنوي\s*(?:ال)?متوقع/i];
@@ -750,12 +833,18 @@ function extract(){
   if(found.length===1)setF('ptype',found[0][0],'نموذج طلب التمويل','استُنتج من نص نموذج الطلب — تحقق منه');
   else if(found.length>1)setC('ptype',found.map(([t,n])=>({v:t,src:`نموذج طلب التمويل — ذُكرت ${n} مرة`})));
   else setF('ptype',null);}
- // قيمة المشروع: من الطلب، وقيمة الدراسة للمقارنة
- const rv=collect(['req'],VALUE_T,numGet(1000),sameNum),fv=collect(['feas'],VALUE_T,numGet(1000),sameNum);
- setC('reqValue',rv);setC('feasValue',fv);
- if(rv.length)setC('value',rv);else setC('value',fv,'من دراسة الجدوى لعدم وجودها في نموذج الطلب');
+ // تكلفة المشروع الإجمالية: من الطلب، وقيمة الدراسة للمقارنة
+ // مبلغ التمويل ومساهمة الجمعية أولاً، ثم تكلفة المشروع الإجمالية مع التحقق من أنها ليست أحدهما
  setC('requested',collect(['req'],REQ_T,numGet(1000),sameNum));
  setC('own',collect(['req'],OWN_T,numGet(1),sameNum));
+ const fReq=collect(['feas'],REQ_T,numGet(1000),sameNum),fOwn=collect(['feas'],OWN_T,numGet(1000),sameNum);
+ const RQ=numV('requested')??(fReq.length===1?fReq[0].v:null),OW=numV('own')??(fOwn.length===1?fOwn[0].v:null);
+ let rv=collect(['req'],VALUE_T,numGet(1000),sameNum,notCost);
+ let fv=collect(['feas'],VALUE_T,numGet(1000),sameNum,notCost);if(!fv.length)fv=tableTotal('feas');
+ const pr=pickCost(rv,RQ,OW),pf=pickCost(fv,RQ,OW);
+ setC('reqValue',pr.list,pr.note);setC('feasValue',pf.list,pf.note);
+ if(pr.list.length)setC('value',pr.list,pr.note);else setC('value',pf.list,'من دراسة الجدوى لعدم وجودها في نموذج الطلب'+(pf.note?' — '+pf.note:''));
+ if(numV('requested')==null&&!F.requested.cands&&numV('value')!=null&&numV('own')!=null)setF('requested',numV('value')-numV('own'),'محسوب: تكلفة المشروع الإجمالية − مساهمة الجمعية','لم يُذكر مبلغ التمويل صراحة في النموذج');
  const pc=collect(['req'],PCT_T,pctIn,sameNum);if(pc.length)setC('pct',pc);
  const yr=collect(['req'],YRS_T,yearsIn,sameNum);if(yr.length)setC('years',yr);
  // الدخل: من الطلب أولاً، والإيرادات من دراسة الجدوى
@@ -825,30 +914,33 @@ const srcTxt=id=>F[id].man?'أُدخل يدوياً':F[id].src?'المصدر: '+
 function ib(k,v,sub,cls=''){return `<div class="ib ${cls}"><div class="k">${esc(k)}</div><div class="v">${v}</div>${sub.map(x=>x?`<div class="s">${esc(x)}</div>`:'').join('')}</div>`;}
 function ownInfo(){const own=numV('own'),value=numV('value'),req=numV('requested');
  if(own!=null)return {v:own,src:srcTxt('own'),calc:false};
- if(value!=null&&req!=null)return {v:value-req,src:'محسوب: قيمة المشروع − المبلغ المطلوب (لم يُذكر صراحة في الطلب)',calc:true};
+ if(value!=null&&req!=null)return {v:value-req,src:'محسوب: تكلفة المشروع الإجمالية − مبلغ التمويل (لم يُذكر صراحة في الطلب)',calc:true};
  return {v:null,src:srcTxt('own'),calc:false};}
 function renderInsights(){
  const show=id=>files[id].length>0;const wait=sid=>files[sid].some(f=>!f.ghost&&!f.pages&&!f.err);
- const box=$('ins_feas');if(box)box.innerHTML=!show('feas')?'':wait('feas')?ib('قيمة المشروع في دراسة الجدوى','<span class="wait">تظهر بعد القراءة</span>',[]):
-  ib('قيمة المشروع في دراسة الجدوى',numV('feasValue')!=null?esc(fmt(numV('feasValue')))+' <small>ريال</small>':'<span class="wait">—</span>',[srcTxt('feasValue')]);
+ const box=$('ins_feas');if(box)box.innerHTML=!show('feas')?'':wait('feas')?ib('تكلفة المشروع الإجمالية في دراسة الجدوى','<span class="wait">تظهر بعد القراءة</span>',[]):
+  ib('تكلفة المشروع الإجمالية في دراسة الجدوى',numV('feasValue')!=null?esc(fmt(numV('feasValue')))+' <small>ريال</small>':'<span class="wait">—</span>',[srcTxt('feasValue')]);
  const lb=$('ins_lic');if(lb){const st=F.licStatus.v,d=F.licExp.v,p=parseDate(d);
   lb.innerHTML=!show('lic')?'':wait('lic')?ib('تاريخ انتهاء الرخصة','<span class="wait">تظهر بعد القراءة</span>',[]):
   ib('تاريخ انتهاء الرخصة',d?esc(d)+` <span class="tag2 ${st==='سارية'?'g':st==='منتهية'?'r':''}">${esc(st==='سارية'||st==='منتهية'?st:'غير محددة')}</span>`:'<span class="wait">—</span>',[p&&p.h?'يعادل '+gstr(p.date):'',srcTxt('licExp')],st==='سارية'?'ok':st==='منتهية'?'bad':'');}
  const rb=$('ins_req');if(rb){
   if(!show('req')&&numV('requested')==null&&numV('own')==null)rb.innerHTML='';
-  else if(wait('req'))rb.innerHTML=ib('كم يبغون؟ — قيمة التمويل المطلوب','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[])+ib('كم عند الجمعية؟ — مساهمة الجمعية','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[]);
+  else if(wait('req'))rb.innerHTML=ib('مبلغ التمويل','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[])+ib('كم عند الجمعية؟ — مساهمة الجمعية','<span class="wait">تُملأ تلقائياً بعد القراءة</span>',[]);
   else{const value=numV('value'),req=numV('requested'),o=ownInfo();const op=o.v!=null&&value?o.v/value*100:null;
    const okc=op==null?'':op>=30-1e-9?'ok':'bad';
-   rb.innerHTML=ib('كم يبغون؟ — قيمة التمويل المطلوب',req!=null?esc(fmt(req))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(req,value))}</span>`:'<span class="wait">—</span>',[srcTxt('requested'),value?`النسبة من إجمالي قيمة المشروع (${fmt(value)} ريال)`:'تحتاج قيمة المشروع لحساب النسبة'])
-    +ib('كم عند الجمعية؟ — مساهمة الجمعية',o.v!=null?esc(fmt(o.v))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(o.v,value))}</span>`:'<span class="wait">—</span>',[op==null?'':okc==='ok'?'✓ مساهمة الجهة مستوفية (30% فأكثر)':'⚠ تنبيه: مساهمة الجمعية أقل من 30% من قيمة المشروع',o.src],okc);}}
+   rb.innerHTML=ib('مبلغ التمويل',req!=null?esc(fmt(req))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(req,value))}</span>`:'<span class="wait">—</span>',[srcTxt('requested'),value?`النسبة من تكلفة المشروع الإجمالية (${fmt(value)} ريال)`:'تحتاج تكلفة المشروع الإجمالية لحساب النسبة'])
+    +ib('كم عند الجمعية؟ — مساهمة الجمعية',o.v!=null?esc(fmt(o.v))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(o.v,value))}</span>`:'<span class="wait">—</span>',[op==null?'':okc==='ok'?'✓ مساهمة الجهة مستوفية (30% فأكثر)':'⚠ تنبيه: مساهمة الجمعية أقل من 30% من تكلفة المشروع الإجمالية',o.src],okc);}}
  const out=$('cmpOut');if(out){const c=COMPAT();$('cmpBox').className='cmp '+(c.st==='ok'?'ok':c.st==='bad'?'bad':'na');
-  out.innerHTML=`<div class="big">${esc(c.st==='na'&&!files.feas.length&&!files.req.length?'بانتظار الملفات':c.t)}</div>`+(c.st!=='na'?`<div class="cmpVals"><div><span>دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div><div><span>نموذج طلب التمويل</span><b>${esc(fmt(c.a))} ريال</b><small>${esc(srcTxt('reqValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من قيمة الطلب — الدراسة ${c.d>0?'أعلى':'أقل'}</small></div>`:''}</div>`:`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':(c.a==null&&c.b==null?'لم تُقرأ القيمتان':c.a==null?'لم تُقرأ قيمة المشروع من نموذج الطلب':'لم تُقرأ قيمة المشروع من دراسة الجدوى')+' — يمكنك إدخالها من «تعديل القيمتين يدوياً».'):'تُملأ تلقائياً عند رفع دراسة الجدوى ونموذج طلب التمويل.'}</div>`);
+  out.innerHTML=`<div class="big">${esc(c.st==='na'&&!files.feas.length&&!files.req.length?'بانتظار الملفات':c.t)}</div>`+(c.st!=='na'?`<div class="cmpVals"><div><span>تكلفة المشروع الإجمالية — دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div><div><span>تكلفة المشروع الإجمالية — نموذج طلب التمويل</span><b>${esc(fmt(c.a))} ريال</b><small>${esc(srcTxt('reqValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من التكلفة في نموذج الطلب — الدراسة ${c.d>0?'أعلى':'أقل'}</small></div>`:''}</div>`:`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':(c.a==null&&c.b==null?'لم تُقرأ القيمتان':c.a==null?'لم تُقرأ تكلفة المشروع الإجمالية من نموذج الطلب':'لم تُقرأ تكلفة المشروع الإجمالية من دراسة الجدوى')+' — يمكنك إدخالها من «تعديل القيمتين يدوياً».'):'تُملأ تلقائياً عند رفع دراسة الجدوى ونموذج طلب التمويل.'}</div>`);
+  {const v=numV('reqValue')??numV('value'),rq=numV('requested'),ow=numV('own');let h='';
+   if(v!=null&&rq!=null&&ow!=null){const d=rq+ow-v;h=Math.abs(d)<=1?`<div class="sumchk ok">✓ مبلغ التمويل (${fmt(rq)}) + مساهمة الجمعية (${fmt(ow)}) = تكلفة المشروع الإجمالية (${fmt(v)})</div>`:`<div class="sumchk bad">✗ مبلغ التمويل (${fmt(rq)}) + مساهمة الجمعية (${fmt(ow)}) = ${fmt(rq+ow)} لا يساوي تكلفة المشروع الإجمالية (${fmt(v)}) — الفرق ${fmt(Math.abs(d))} ريال</div>`;}
+   out.insertAdjacentHTML('beforeend',h);}
   ['feasValue','reqValue'].forEach(id=>{const e=$('c_'+id);if(!e)return;e.disabled=!!approved;if(document.activeElement!==e){const n=numV(id);e.value=n!=null?fmt(n):F[id].v||'';}});}
 }
 $('slots').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)return;const n=lat(e.target.value).replace(/[,،\s]/g,'');F[id]={v:n===''?'':isNaN(+n)?e.target.value:String(+n),src:null,note:'',man:true};dirty=true;evaluate();});
 $('slots').addEventListener('change',e=>{if(e.target.dataset.cf){renderFields();renderInsights();}});
 function compatHTML(){const c=COMPAT();const col=c.st==='ok'?'var(--g)':c.st==='bad'?'var(--r)':'var(--y)';/* نفس نتيجة مربع المقارنة أعلى الصفحة */
- return `<div class="fld"><div style="font-size:20px;font-weight:700;color:${col}">${esc(c.t)}</div>${c.st==='bad'?`<div class="hint">الفرق: ${esc(sgn(c.d))} ريال (${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من قيمة الطلب) — الدراسة ${c.d>0?'أعلى':'أقل'} من الطلب</div>`:''}${c.st==='na'?'<div class="hint">أدخل القيمة الناقصة يدوياً لإتمام المقارنة.</div>':''}</div>`;}
+ return `<div class="fld"><div style="font-size:20px;font-weight:700;color:${col}">${esc(c.t)}</div>${c.st==='bad'?`<div class="hint">الفرق: ${esc(sgn(c.d))} ريال (${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من التكلفة في نموذج الطلب) — الدراسة ${c.d>0?'أعلى':'أقل'} من الطلب</div>`:''}${c.st==='na'?'<div class="hint">أدخل القيمة الناقصة يدوياً لإتمام المقارنة.</div>':''}</div>`;}
 function renderFields(){
  const groups=[...new Set(FIELDS.map(f=>f.g))];const pt=F.ptype.v;
  $('groups').innerHTML=groups.map(g=>{
@@ -925,8 +1017,8 @@ function evaluate(){
  // المستندات
  if(essMissing.length){yel.push('نقص مستند أساسي: '+essMissing.join('، '));conds.push('استكمال المستندات الناقصة قبل العرض على اللجنة');}
  if(gross&&income!=null&&income>gross*1.02)yel.push(`دخل المشروع (${sar(income)}) أعلى من إجمالي الإيرادات السنوية في الدراسة (${sar(gross)}) — الأرقام غير متسقة، راجعها`);
- {const o=ownInfo(),vv=numV('value');if(o.v!=null&&vv&&o.v/vv<0.3-1e-9)notes.push(`تنبيه: مساهمة الجهة ${sar(o.v)} (${pct1(o.v,vv)}) أقل من 30% من قيمة المشروع${o.calc?' — محسوبة من الفرق':''}.`);}
- const cp=COMPAT();if(cp.st==='bad')notes.push(`قيمة المشروع في دراسة الجدوى (${sar(cp.b)}) تختلف عن نموذج الطلب (${sar(cp.a)}) بفرق ${fmt(Math.abs(cp.d))} ريال.`);
+ {const o=ownInfo(),vv=numV('value');if(o.v!=null&&vv&&o.v/vv<0.3-1e-9)notes.push(`تنبيه: مساهمة الجهة ${sar(o.v)} (${pct1(o.v,vv)}) أقل من 30% من تكلفة المشروع الإجمالية${o.calc?' — محسوبة من الفرق':''}.`);}
+ const cp=COMPAT();if(cp.st==='bad')notes.push(`تكلفة المشروع الإجمالية في دراسة الجدوى (${sar(cp.b)}) تختلف عن نموذج الطلب (${sar(cp.a)}) بفرق ${fmt(Math.abs(cp.d))} ريال.`);
  // التغطية
  let status;
  const gap=margin!=null&&margin<0?-margin:0;
@@ -939,8 +1031,8 @@ function evaluate(){
   }else if(cov<1.2){yel.push(`نسبة التغطية ${cov.toFixed(2)} أقل من 1.20`);conds.push('ضمانة إضافية أو تخصيص دخل ثابت داعم لرفع هامش الأمان');}
   if(red.length)status='red';else if(yel.length)status='yellow';else status='green';
  }
- if(req!=null&&fin!=null&&req>fin*1.001){notes.push(`المبلغ المطلوب (${sar(req)}) أعلى من ${pct}% من قيمة المشروع (${sar(fin)}).`);conds.push(`تمويل ${pct}% فقط (${sar(fin)}) وتتحمل الجهة الباقي (${sar(value-fin)}) ذاتياً`);}
- else if(fin!=null&&value!=null)conds.push(`تتحمل الجهة ${100-pct}% من قيمة المشروع (${sar(value-fin)}) ذاتياً`);
+ if(req!=null&&fin!=null&&req>fin*1.001){notes.push(`المبلغ المطلوب (${sar(req)}) أعلى من ${pct}% من تكلفة المشروع الإجمالية (${sar(fin)}).`);conds.push(`تمويل ${pct}% فقط (${sar(fin)}) وتتحمل الجهة الباقي (${sar(value-fin)}) ذاتياً`);}
+ else if(fin!=null&&value!=null)conds.push(`تتحمل الجهة ${100-pct}% من تكلفة المشروع الإجمالية (${sar(value-fin)}) ذاتياً`);
  if(F.debtsFlag.v==='يوجد'){notes.push(`على الجهة ديون أو قروض بقيمة ${sar(debts)} — تُدرس أثرها على القدرة على السداد.`);conds.push('الإفصاح عن جدول سداد الديون القائمة وعدم الاقتراض الجديد دون موافقة الصندوق');}
  else if(F.debtsFlag.v===U)notes.push('لم يُتحقق من وجود ديون على الجهة.');
  if(be){if(be.occ>1)notes.push('حتى مع الإشغال الكامل لا يغطي الإيراد القسط والمصاريف.');else notes.push(`نقطة تعادل الشغور: يحتمل المشروع شغوراً حتى ${(be.vac*100).toFixed(0)}% قبل أن يعجز عن تغطية القسط.`);}
@@ -948,7 +1040,7 @@ function evaluate(){
  if(status!=='grey')conds.push('إيداع دخل المشروع في حساب مخصص يُستقطع منه القسط السنوي');
  plus.forEach(p=>notes.unshift('نقطة قوة: '+p+'.'));
  unread.forEach(u=>notes.push('تعذّرت القراءة: '+u));
- const missData=[];if(value==null)missData.push('قيمة المشروع');if(income==null)missData.push('دخل المشروع المتوقع');
+ const missData=[];if(value==null)missData.push('تكلفة المشروع الإجمالية');if(income==null)missData.push('دخل المشروع المتوقع');
  R={value,pct,years,fin,inst,income,cov,margin,be,fixed,debts,status,red,yel,conds:[...new Set(conds)],notes,missing,missData,req};
  renderResult();
 }
@@ -964,7 +1056,7 @@ function renderResult(){
  const boardList=(F.board.v||'').split('\n').filter(x=>x.trim());
  const K=[
   ['رخصة الجهة',lic==='سارية'?'سارية':lic==='منتهية'?'منتهية':'غير محددة',lic==='سارية'?'ok':lic==='منتهية'?'bad':'warn',(F.licExp.v?'تنتهي '+F.licExp.v+' · ':'')+S('licExp')],
-  [`مبلغ التمويل (${r.pct}%)`,sar(r.fin),'',`من قيمة ${sar(r.value)} · ${S('value')}`],
+  [`التمويل وفق نسبة الصندوق (${r.pct}%)`,sar(r.fin),'',`من قيمة ${sar(r.value)} · ${S('value')}`],
   [`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'',`${sar(r.fin)} ÷ ${r.years}`],
   ['دخل المشروع المتوقع',sar(r.income),'',S('income')],
   ['هل الدخل يغطي القسط؟',r.cov==null?'—':r.cov>=1?'يغطي القسط':'أقل من القسط',covCls,`نسبة التغطية ${covTxt} · الهامش ${r.margin==null?'—':sgn(r.margin)+' ريال'}`,r.cov],
@@ -1000,11 +1092,11 @@ function memoHTML(){
  <h2>ملخص الدراسة</h2><table>
  ${row('رخصة الجهة',F.licStatus.v+(F.licExp.v?' — تنتهي '+F.licExp.v:''),S('licExp'))}
  ${row('رقم الترخيص',F.licNo.v||'—',S('licNo'))}
- ${row('قيمة المشروع',sar(r.value),S('value'))}
+ ${row('تكلفة المشروع الإجمالية',sar(r.value),S('value'))}
  ${(()=>{const c=COMPAT();return row('توافق دراسة الجدوى مع الطلب',c.t+(c.st==='bad'?` — الدراسة ${sar(c.b)} والطلب ${sar(c.a)}، الفرق ${fmt(Math.abs(c.d))} ريال`:''),[S('reqValue'),S('feasValue')].filter(Boolean).join(' / '))})()}
- ${row(`مبلغ التمويل (${r.pct}%)`,sar(r.fin),'محسوب')}
- ${r.req!=null?row('المبلغ المطلوب في الطلب',sar(r.req)+(r.value?' — '+pct1(r.req,r.value)+' من قيمة المشروع':''),S('requested')):''}
- ${(()=>{const o=ownInfo();return o.v!=null?row('مساهمة الجهة',sar(o.v)+(r.value?' — '+pct1(o.v,r.value)+(o.v/r.value>=0.3-1e-9?' (مستوفية)':' (أقل من 30%)'):''),o.calc?'محسوب: قيمة المشروع − المبلغ المطلوب':S('own')):''})()}
+ ${row(`التمويل وفق نسبة الصندوق (${r.pct}%)`,sar(r.fin),'محسوب')}
+ ${r.req!=null?row('مبلغ التمويل',sar(r.req)+(r.value?' — '+pct1(r.req,r.value)+' من تكلفة المشروع الإجمالية':''),S('requested')):''}
+ ${(()=>{const o=ownInfo();return o.v!=null?row('مساهمة الجهة',sar(o.v)+(r.value?' — '+pct1(o.v,r.value)+(o.v/r.value>=0.3-1e-9?' (مستوفية)':' (أقل من 30%)'):''),o.calc?'محسوب: تكلفة المشروع الإجمالية − مبلغ التمويل':S('own')):''})()}
  ${row(`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'محسوب')}
  ${row('دخل المشروع المتوقع',sar(r.income),S('income'))}
  ${row('هل الدخل يغطي القسط؟',r.cov==null?'—':(r.cov>=1?'يغطي':'أقل من القسط')+' — نسبة التغطية '+r.cov.toFixed(2),'')}
