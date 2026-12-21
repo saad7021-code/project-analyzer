@@ -346,6 +346,7 @@ const FIELDS=[
  {g:'دخل المشروع',id:'income',l:'صافي دخل المشروع السنوي المتوقع (ريال)',t:'num'},
  {g:'دخل المشروع',id:'gross',l:'إجمالي الإيرادات السنوية من دراسة الجدوى (ريال)',t:'num'},
  {g:'دخل المشروع',id:'opex',l:'المصاريف التشغيلية السنوية (ريال) — اختياري',t:'num',opt:true},
+ {g:'دخل المشروع',id:'otherIncome',l:'دخل سنوي آخر (ريال)',t:'num',opt:true},
  {g:'القوائم المالية',id:'finYears',l:'السنوات الظاهرة في القوائم',t:'text'},
  {g:'القوائم المالية',id:'fixed',l:'دخل ثابت سنوي غير التبرعات (ريال)',t:'num'},
  {g:'القوائم المالية',id:'fixedItems',l:'بنود الدخل الثابت',t:'area',rows:3},
@@ -735,7 +736,7 @@ function collect(slots,tiers,get,same=(a,b)=>a===b,skip){
  for(const re of tiers){const out=[];
   for(const w of walk(slots)){const g=reN(re,true);let m;const nl=norm1(w.line);
    while((m=g.exec(nl))){if(skip&&skip(w,m))continue;const r=valueNear(w,m,get);
-    if(r&&!out.some(o=>same(o.v,r.v)))out.push({v:r.v,src:srcOf(w)+r.where});}}
+    if(r&&!out.some(o=>same(o.v,r.v)))out.push({v:r.v,src:srcOf(w)+r.where,pg:w.p,line:w.line});}}
   if(out.length)return out;}
  return [];
 }
@@ -771,10 +772,13 @@ function setC(id,list,note=''){
  F[id]={v:'',src:null,note:`وُجدت ${list.length} قيم محتملة — اختر الصحيحة`,man:false,cands:list.slice(0,6).map(c=>({v:String(c.v),src:c.src,note:c.note||note}))};
 }
 const FUNDER=/سليمان\s*(?:بن\s*عبد\s*ال?عزيز\s*)?الراجحي|الراجحي\s*للتمويل|(?:ال)?تمويل\s*(?:ال)?تنموي|صندوق\s*(?:ال)?استدامة|Al[\s-]?Rajhi|Sustainability\s*Fund/i;
-const cleanName=s=>norm(String(s||'').replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|الجوال|البريد|العنوان)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
-const nameOk=s=>{if(!s||/[A-Za-z]/.test(s))return false;const ar=(s.match(/[\u0621-\u064A]/g)||[]).length;return ar>=8&&s.trim().split(/\s+/).length>=2&&!FUNDER.test(s)&&!HEADERISH.test(s);};
+const cleanName=s=>norm(String(s||'').replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|مسجلة|الجوال|البريد|العنوان|تفيد|تتقدم|ترغب|تطلب|تود|حيث|بأن|بان|وهي|وهو|تأسست|تاسست|المشهرة|المسجلة)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
+/* اسم جهة نظيف فقط: بلا حروف لاتينية، وليس عنوان شهادة/ترخيص، ويبدأ بجمعية/مؤسسة/شركة/وقف ونحوها */
+const nameOk=s=>{if(!s||/[A-Za-z]/.test(s))return false;const n=norm1(s);if(/شهاده|ترخيص|غير\s*ربحي|رخصه|سجل\s*تجاري|وزاره|هيئه\s*عامه|مساهمه|مبلغ|تمويل|تكلفه|اجماليه|سنوي|دخل|ايرادات|مصاريف/.test(n))return false;
+ if(!/(?:^|\s)(?:ال)?(?:جمعيه|موسسه|شركه|وقف|صندوق|مركز|نادي|اتحاد|غرفه)\s/.test(' '+n+' '))return false;
+ const ar=(s.match(/[\u0621-\u064A]/g)||[]).length;return ar>=8&&s.trim().split(/\s+/).length>=2&&s.trim().split(/\s+/).length<=9&&!FUNDER.test(s)&&!HEADERISH.test(s);};
 const NAME_LBL=/اسم\s*(?:ال)?(?:منظمة|جمعية|جهة(?:\s*(?:ال)?(?:متقدمة|طالبة|مستفيدة|المتقدمة|الطالبة))?|منشأة|منشاة|شركة|مؤسسة|كيان|عميل|مستفيد|مقدم\s*(?:ال)?طلب)|(?:ال)?جهة\s*(?:ال)?(?:متقدمة|طالبة)(?:\s*بالطلب)?|Entity\s*Name|Organi[sz]ation\s*Name|Association\s*Name|Applicant(?:\s*Name)?/i;
-const NAME_PHR=/(?:ال)?(?:جمعية|شركة|مؤسسة)\s+[\u0621-\u064A ]{3,70}/;
+const NAME_PHR=/(?:ال)?(?:جمعية|شركة|مؤسسة|وقف)\s+[\u0621-\u064A ]{3,70}/;
 const notFunderLbl=(w,m)=>/^\s*(?:ال)?(?:ممولة|مانحة|داعمة|مقدم\s*إليها|الممولة|المانحة)/.test(w.line.slice(m.index+m[0].length));
 function entityFrom(slot){
  let c=collect([slot],[NAME_LBL],s=>{const n=cleanName(s);return nameOk(n)?n:null;},(a,b)=>AR2(a)===AR2(b),notFunderLbl);
@@ -867,21 +871,26 @@ function extract(){
  // اسم الجهة: من نموذج الطلب أولاً، ثم الرخصة، ثم دراسة الجدوى — مع استبعاد الجهة الممولة
  /* اسم الجهة ونوعها من الرخصة/التصريح أولاً؛ نموذج الطلب ثم الدراسة فقط إن لم تُقرأ الرخصة */
  /* اسم الجهة من الرخصة («اسم المنظمة»). لا يُكتب اسم شركة إدارة أو تشغيل أبداً. إن لم تُقرأ الرخصة تبقى الخانة فارغة */
+ /* ١-٣: اسم الجهة من الرخصة نظيفاً، وإلا من نموذج الطلب، وإلا عبارة «جمعية …» نظيفة في ترويسة المستندات الداعمة */
  let ent=READ('lic')?entityFrom('lic').filter(e=>!MGMT.test(e.v)):[];
- if(!ent.length&&READ('lic'))ent=entityFrom('req').filter(e=>!MGMT.test(e.v)&&!/^(?:ال)?شركة/.test(e.v));
- if(ent.length)setC('entity',ent);else setF('entity',null,null,READ('lic')?'لم يُعثر على «اسم المنظمة» في الرخصة':'يُؤخذ اسم الجهة من رخصة الجهة — ارفع الرخصة أو أدخله يدوياً');
+ if(!ent.length)ent=entityFrom('req').filter(e=>!MGMT.test(e.v)&&!/^(?:ال)?شركة/.test(e.v));
+ if(!ent.length)ent=entityFrom('sup').filter(e=>!MGMT.test(e.v)&&!/^(?:ال)?شركة/.test(e.v));
+ if(ent.length)setC('entity',ent);else setF('entity',null,null,'لم يُعثر على اسم جهة نظيف في الرخصة أو نموذج الطلب أو المستندات الداعمة — أدخله يدوياً');
  // نوع الجهة
  let kd=collect(['lic'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني/i],s=>/شركه|company/i.test(norm1(s))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه|association/i.test(norm1(s))?'جمعية أهلية':null);
  if(!kd.length)kd=collect(['req'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني|(?:ال)?صفة\s*(?:ال)?قانونية|Entity\s*Type|Legal\s*Form/i],s=>/شركه|company/i.test(norm1(s))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه|association/i.test(norm1(s))?'جمعية أهلية':null);
  if(kd.length)setC('kind',kd);
- else{const e=ent.length===1?ent[0]:null;if(e)setF('kind',/^(?:ال)?شركه/.test(norm1(e.v))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه/.test(norm1(e.v))?'جمعية أهلية':null,e.src,'استُنتج من اسم الجهة');else setF('kind',null);}
+ else{const e=ent.length?ent[0]:null;const allSame=e&&ent.every(x=>/جمعيه/.test(norm1(x.v))===/جمعيه/.test(norm1(e.v)));
+  if(e&&allSame)setF('kind',/^(?:ال)?شركه/.test(norm1(e.v))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه/.test(norm1(e.v))?'جمعية أهلية':null,e.src,'استُنتج من اسم الجهة');else setF('kind',null);}
  // تاريخ الطلب
- let rd=collect(['req'],[/تاريخ\s*(?:تقديم\s*)?(?:ال)?طلب|تاريخ\s*(?:ال)?(?:تقديم|تعبئة|اعداد|إعداد|تحرير)|حرر\s*في|الموافق|Request\s*Date|Application\s*Date/i,/(?:^|\s)(?:ال)?تاريخ(?!\s*(?:ال)?(?:انتهاء|إصدار|اصدار|تأسيس|تاسيس|تسجيل|ميلاد))/],dateIn);
+ let rd=collect(['req'],[/تاريخ\s*(?:تقديم\s*)?(?:ال)?طلب|تاريخ\s*(?:ال)?(?:تقديم|تعبئة|اعداد|إعداد|تحرير|الطلب|التقديم)|حرر\s*في|تحريراً\s*في|بتاريخ|الموافق|Request\s*Date|Application\s*Date/i,/(?:^|\s)(?:ال)?تاريخ(?!\s*(?:ال)?(?:انتهاء|إصدار|اصدار|تأسيس|تاسيس|تسجيل|ميلاد|الانتهاء|الإصدار))/],dateIn);
+ rd=rd.filter(c=>{const y=+String(c.v).slice(0,4);return (y>=1440&&y<=1455)||(y>=2020&&y<=2030);});
  if(!rd.length){const cands=[];for(const w of walk(['req'])){const near=[w.i-2,w.i-1,w.i,w.i+1,w.i+2].map(k=>(w.ls[k]||{}).text||'').join(' ');
-   const d=dateIn(w.line)||dateIn(near);if(!d)continue;const y=+d.slice(0,4);
-   if(/انتهاء|اصدار|إصدار|ميلاد|تاسيس|تأسيس|رخصه|ترخيص/.test(norm1(near)))continue;
-   if(!((y>=1440&&y<=1455)||(y>=2020&&y<=2030)))continue;
-   let score=(w.p<2?3:0)+(/طلب|تقديم|تاريخ/.test(norm1(near))?3:0)+(d.endsWith('هـ')?1:0);
+   if(w.p>2)continue;
+   const d=dateIn(w.line);if(!d)continue;const y=+d.slice(0,4);
+   if(/انتهاء|اصدار|ميلاد|تاسيس|تسجيل|ميلاديه/.test(norm1(w.line)))continue;
+   if(!((y>=1442&&y<=1452)||(y>=2023&&y<=2028)))continue;
+   let score=(w.p===0?4:w.p===1?2:0)+(/طلب|تقديم|تاريخ|تحرير/.test(norm1(near))?3:0)+(d.endsWith('هـ')?1:0);
    cands.push({v:d,src:srcOf(w),score});}
   cands.sort((a,b)=>b.score-a.score);if(cands.length)rd=[cands[0]];}
  setC('reqDate',rd);
@@ -921,23 +930,70 @@ function extract(){
  else{const pc=collect(['req'],PCT_T,pctIn,sameNum);if(pc.length)setC('pct',pc);}
  {const yr=collect(['req'],YRS_T,yearsIn,sameNum);const y2=yr.length?yr:collect(['feas'],YRS_T,yearsIn,sameNum);if(y2.length)setC('years',y2,yr.length?'':'من دراسة الجدوى لعدم وجودها في نموذج الطلب');}
  // الدخل والإيرادات والمصاريف: من دراسة الجدوى أولاً (طلب سعد)، ثم نموذج الطلب
- cascade('income',['feas','req'],INC_T,numGet(1000),sameNum,null,'');
- cascade('gross',['feas','req'],GROSS_T,numGet(1000));
- cascade('opex',['feas','req'],OPEX_T,numGet(1));
- /* بحث بالكلمات بأي ترتيب (عناوين معكوسة/مقسمة في PDF): كل مجموعات الكلمات في السطر أو جاره، وأقرب رقم */
+ /* صافي الدخل: «المستقر» في الملخص التنفيذي أولاً، ولا يتقدم عليه رقم لاحق من جدول تفصيلي */
  const excl=[numV('value'),numV('requested'),numV('own')].filter(x=>x!=null);
- const tokenNum=(groups,min=1000)=>{for(const w of walk(['feas','req'])){for(const span of [[w.i],[w.i,w.i+1]]){if(!groups.some(g=>g.some(t=>norm1(w.line).includes(norm1(t)))))continue;
-   const txt=span.map(k=>(w.ls[k]||{}).text||'').join(' ');const nt=norm1(txt);
+ const saneNum=v=>v!=null&&v>=1000&&!excl.some(e=>Math.abs(e-v)<=1);
+ const scoreLine=(c,kw)=>{const n=norm1(c.line||'');let sc=0;kw.forEach(([re,pts])=>{if(re.test(n))sc+=pts;});if((c.pg??9)<=4)sc+=3;else if((c.pg??9)<=9)sc+=1;return sc;};
+ const pickScored=(list,kw)=>list.filter(c=>saneNum(c.v)).sort((a,b)=>scoreLine(b,kw)-scoreLine(a,kw)||(a.pg??9)-(b.pg??9))[0]||null;
+ const INC_KW=[[/مستقر/,6],[/تشغيلي/,3],[/ملخص|تنفيذي/,3],[/سنوي/,1]];
+ let incList=collect(['feas'],[/صافي\s*(?:ال)?دخل\s*(?:ال)?تشغيلي\s*(?:ال)?مستقر|(?:ال)?دخل\s*(?:ال)?تشغيلي\s*(?:ال)?مستقر|صافي\s*(?:ال)?دخل\s*(?:ال)?مستقر/i],numGet(1000),sameNum);
+ if(!incList.length)incList=collect(['feas'],INC_T,numGet(1000),sameNum);
+ let incPick=pickScored(incList,INC_KW);
+ if(!incPick)incPick=pickScored(collect(['req'],INC_T,numGet(1000),sameNum),INC_KW);
+ if(incPick)setF('income',incPick.v,incPick.src);else setF('income',null);
+ const grPick=pickScored(collect(['feas'],GROSS_T,numGet(1000),sameNum),[[/اجمالي|مجموع/,3],[/سنوي/,1]])||pickScored(collect(['req'],GROSS_T,numGet(1000),sameNum),[[/اجمالي|مجموع/,3]]);
+ if(grPick)setF('gross',grPick.v,grPick.src);else setF('gross',null);
+ const opPick=pickScored(collect(['feas'],OPEX_T,numGet(1000),sameNum),[[/تشغيلي/,2],[/اجمالي|مجموع/,2]])||pickScored(collect(['req'],OPEX_T,numGet(1000),sameNum),[[/تشغيلي/,2]]);
+ if(opPick)setF('opex',opPick.v,opPick.src);else setF('opex',null);
+ /* بحث بالكلمات بأي ترتيب (عناوين معكوسة/مقسمة في PDF): يُقيَّم كل موضع ولا يُؤخذ أول موضع */
+ const tokenNum=(groups,kw)=>{const hits=[];
+  for(const w of walk(['feas','req'])){const span=[w.i-1,w.i,w.i+1].filter(k=>w.ls[k]);
+   const txt=span.map(k=>w.ls[k].text).join(' ');const nt=norm1(txt);
    if(!groups.every(g=>g.some(t=>nt.includes(norm1(t)))))continue;
-   if(/تكلفه|استثماريه|مساهمه|مبلغ التمويل/.test(nt)&&!groups.flat().some(t=>/دخل|ايراد|مصاريف|مصروفات/.test(norm1(t))))continue;
-   for(const k of span){const L=w.ls[k];if(!L)continue;const ns=numsIn(L.text,min).filter(n=>!excl.some(e=>Math.abs(e-n)<=1));
-    if(ns.length)return{v:ns[0],src:srcOf(w)+' · بحث بالكلمات في العنوان'};}}}return null;};
- if(numV('income')==null&&!F.income.cands){const r=tokenNum([['صافي'],['دخل','ربح','عائد']])||tokenNum([['دخل'],['تشغيلي','مستقر','سنوي']]);if(r)setF('income',r.v,r.src);}
- if(numV('gross')==null&&!F.gross.cands){const r=tokenNum([['اجمالي','مجموع'],['ايرادات','ايراد']])||tokenNum([['ايرادات'],['سنويه','تشغيليه','متوقعه']]);if(r)setF('gross',r.v,r.src);}
- if(numV('opex')==null&&!F.opex.cands){const r=tokenNum([['مصاريف','مصروفات','نفقات'],['تشغيليه','تشغيل','سنويه']],1);if(r)setF('opex',r.v,r.src);}
+   if(/تكلفه\s*(?:ال)?مشروع|استثماريه\s*(?:ال)?اجماليه|مساهمه\s*(?:ال)?جمعيه|مبلغ\s*(?:ال)?تمويل/.test(nt))continue;
+   for(const k of span){const ns=numsIn(w.ls[k].text,1000).filter(saneNum);
+    if(ns.length){hits.push({v:ns[0],src:srcOf(w)+' · بحث بالكلمات في العنوان',pg:w.p,line:txt});break;}}}
+  return pickScored(hits,kw);};
+ if(numV('income')==null&&!F.income.cands){const r=tokenNum([['صافي'],['دخل','ربح','عائد']],INC_KW)||tokenNum([['دخل'],['تشغيلي','مستقر','سنوي']],INC_KW);if(r)setF('income',r.v,r.src);}
+ if(numV('gross')==null&&!F.gross.cands){const r=tokenNum([['اجمالي','مجموع'],['ايرادات','ايراد']],[[/سنوي/,1]])||tokenNum([['ايرادات'],['سنويه','تشغيليه','متوقعه']],[[/اجمالي/,2]]);if(r)setF('gross',r.v,r.src);}
+ if(numV('opex')==null&&!F.opex.cands){const r=tokenNum([['مصاريف','مصروفات','نفقات'],['تشغيليه','تشغيل','سنويه']],[[/اجمالي/,2]]);if(r)setF('opex',r.v,r.src);}
+ /* فحص سلامة: لا أرقام صغيرة، والإجمالي لا يقل عن الصافي، واشتقاق الناقص الواحد */
+ for(const id of ['income','gross','opex'])if(!F[id].man&&numV(id)!=null&&numV(id)<1000)setF(id,null,null,'استُبعد رقم صغير لا يصلح مبلغاً سنوياً');
+ if(!F.gross.man&&numV('gross')!=null&&numV('income')!=null&&numV('gross')<numV('income')){
+  if(numV('opex')>=1000)setF('gross',numV('income')+numV('opex'),'محسوب: صافي الدخل + المصاريف التشغيلية','استُبعد إجمالي إيرادات أقل من صافي الدخل');
+  else setF('gross',null,null,'استُبعد إجمالي إيرادات أقل من صافي الدخل — أدخله يدوياً');}
+ if(!F.gross.man&&numV('gross')==null&&numV('income')!=null&&numV('opex')>=1000)setF('gross',numV('income')+numV('opex'),'محسوب: صافي الدخل + المصاريف التشغيلية');
+ if(!F.opex.man&&numV('opex')==null&&numV('gross')!=null&&numV('income')!=null&&numV('gross')>numV('income')+999)setF('opex',numV('gross')-numV('income'),'محسوب: إجمالي الإيرادات − صافي الدخل');
+ /* دخل سنوي آخر: من المستندات الداعمة (عوائد استثمارات الجمعية) ليسند دخل المشروع أمام القسط */
+ const otherIncomeFrom=()=>{
+  const cats=[/عائد\s*(?:ال)?سنوي\s*(?:ال)?مستهدف|اجمالي\s*(?:ال)?عائد\s*(?:ال)?سنوي|(?:ال)?عائد\s*(?:ال)?سنوي\s*(?:ال)?اجمالي|مجموع\s*(?:ال)?عائد\s*(?:ال)?سنوي/,
+              /دخل\s*(?:ال)?سنوي\s*(?:ال)?اخر|ايرادات\s*(?:ال)?سنويه\s*(?:ال)?اخرى|عائد\s*(?:ال)?سنوي/,
+              /عوائد\s*(?:ال)?سنويه|عوائد\s*(?:ال)?استثمارات/];
+  for(const cat of cats){
+   for(const w of walk(['sup'])){if(!testN(cat,w.line))continue;
+    /* سطر الإجمالي في الجدول تحت العنوان: أصغر رقم فيه هو العائد، والأكبر أصل الاستثمار */
+    for(let k=w.i;k<Math.min(w.ls.length,w.i+22);k++){const L=w.ls[k];
+     if(k>w.i&&/^(?:ثانيا|ثالثا|رابعا)/.test(norm1(L.text)))break;
+     if(!/اجمالي|المجموع|مجموع/.test(norm1(L.text)))continue;
+     const ns=numsIn(L.text,1000).filter(saneNum);
+     if(ns.length){const v=Math.min(...ns);if(v>=1000)return{v,src:srcOf(w)+' · إجمالي العائد السنوي في الجدول'};}}
+    const own=numsIn(w.line,1000).filter(saneNum);
+    if(own.length)return{v:own[0],src:srcOf(w)};}}
+  const c=collect(['sup'],[/اجمالي\s*(?:ال)?عائد\s*(?:ال)?سنوي|(?:ال)?عائد\s*(?:ال)?سنوي(?:\s*(?:ال)?مستهدف)?|دخل\s*سنوي\s*اخر|(?:ال)?عوائد\s*(?:ال)?سنوية/i],numGet(1000),sameNum).filter(x=>saneNum(x.v));
+  if(c.length){const vs=c.map(x=>x.v);const tot=vs.find(v=>Math.abs(v-vs.filter(x=>x!==v).reduce((a,b)=>a+b,0))<=1);
+   const pick=tot!=null?c.find(x=>x.v===tot):c[0];return{v:pick.v,src:pick.src};}
+  return null;};
+ const oi=otherIncomeFrom();
+ if(oi&&oi.v>=1000)setF('otherIncome',oi.v,oi.src,'يسند دخل المشروع في التغطية أمام القسط');
+ else setF('otherIncome',null,null,READ('sup')?'لم يُعثر على عائد سنوي في المستندات الداعمة — أدخله يدوياً إن وجد':'يُؤخذ من المستندات الداعمة (عوائد الاستثمارات) إن وجدت');
  // القوائم المالية
- const yrs=new Set();for(const w of walk(['fin'])){(lat(w.line).match(/\b(20[12]\d|14[3-5]\d)\b/g)||[]).forEach(y=>yrs.add(y));const d=dateIn(w.line);if(d)yrs.add(d.slice(0,4));}
- setF('finYears',yrs.size?[...yrs].sort().join('، '):null,yrs.size?'القوائم المالية':null);
+ /* سنوات القوائم: أرقام سنوات قائمة بذاتها ضمن نطاق معقول، وتتكرر أو ترد في سياق سنة/عام — لا شظايا مبالغ أو تواريخ */
+ const yrCount={},yrCtx=new Set();
+ for(const w of walk(['fin'])){const found=lat(w.line).match(/(?<![\d,\/])(?:20(?:1[5-9]|2\d|30)|14(?:3[5-9]|4\d|50))(?![\d\/])/g)||[];
+  found.forEach(y=>{yrCount[y]=(yrCount[y]||0)+1;if(/سنه|سنوات|عام|للسنه|المنتهيه|كما في|قائمه|قوائم/.test(norm1(w.line)))yrCtx.add(y);});
+  const d=dateIn(w.line);if(d){const y=+d.slice(0,4);if((y>=2015&&y<=2030)||(y>=1435&&y<=1450)){yrCount[y]=(yrCount[y]||0)+1;if(/المنتهيه|كما في|سنه|عام/.test(norm1(w.line)))yrCtx.add(String(y));}}}
+ const yrs=Object.keys(yrCount).filter(y=>yrCount[y]>=2||yrCtx.has(y)).sort();
+ setF('finYears',yrs.length?yrs.join('، '):null,yrs.length?'القوائم المالية':null);
  const FX=[['إيرادات الأوقاف',/(?:إيرادات|ايرادات|إيراد|غلة|عوائد|ريع)\s*(?:ال)?(?:أوقاف|اوقاف|وقف)/],['إيرادات الإيجار',/(?:إيرادات|ايرادات|إيراد)\s*(?:ال)?(?:إيجار|ايجار|إيجارات|ايجارات|تأجير)/],['عوائد الاستثمار',/(?:إيرادات|ايرادات|عوائد|أرباح|ارباح)\s*(?:ال)?(?:استثمار|استثمارات|ودائع|مرابحة|صكوك)/],['إيرادات الأنشطة والخدمات',/(?:إيرادات|ايرادات)\s*(?:ال)?(?:أنشطة|انشطة|نشاط|خدمات|برامج\s*بمقابل|رسوم)/],['إيرادات أخرى',/(?:إيرادات|ايرادات|دخل)\s*(?:ال)?(?:أخرى|اخرى|متنوعة|متنوعه)/]];
  let sum=0,items=[],picked=0;
  for(const[nm,re]of FX){const r=finPick(re);if(r.length){sum+=r[0].v;picked++;items.push(`${nm}: ${fmt(r[0].v)} ريال (${r[0].src}${r[0].note?' · '+r[0].note:''})`);}}
@@ -1044,7 +1100,7 @@ function renderFields(){
     :f.t==='area'?`<textarea id="${id}" data-f="${f.id}" rows="${f.rows||4}">${esc(s.v)}</textarea>`
     :`<input id="${id}" data-f="${f.id}" ${f.t==='num'||f.t==='pct'?'class="num" inputmode="decimal"':''} value="${esc(shown)}" ${f.t==='date'?'placeholder="مثال: 1447/03/15 أو 2026/05/01"':f.t==='pct'?'placeholder="مثال: 70%"':''}>`;
    const empty=s.v===''||s.v===U;
-   const chip=s.man?`<span class="man">أُدخل يدوياً</span>`:s.src?`<span class="chip">المصدر: ${esc(s.src)}</span>`:(s.cands?'':empty?(f.opt?`<span class="hint">اختياري — لا يؤثر في التوصية</span>`:`<span class="miss">لم يُعثر عليه — أدخله يدوياً</span>`):'');
+   const chip=s.man?`<span class="man">أُدخل يدوياً</span>`:s.src?`<span class="chip">المصدر: ${esc(s.src)}</span>`:(s.cands?'':empty?(f.id==='otherIncome'?`<span class="hint">من المستندات الداعمة — يسند دخل المشروع في التغطية</span>`:f.opt?`<span class="hint">اختياري — لا يؤثر في التوصية</span>`:`<span class="miss">لم يُعثر عليه — أدخله يدوياً</span>`):'');
    const cands=!s.man&&s.cands&&s.cands.length>1?`<div class="cands" role="group" aria-label="القيم المحتملة">${s.cands.map((c,i)=>`<button type="button" class="cand" data-pick="${f.id}|${i}"><b>${esc(f.t==='num'&&!isNaN(+c.v)?fmt(+c.v):f.t==='pct'?c.v+'%':c.v)}</b><span>${esc(c.src)}</span></button>`).join('')}</div>`:'';
    let extra='';if(f.t==='date'&&s.v){const p=parseDate(s.v);extra=p?(p.h?'يعادل '+gstr(p.date):''):'تعذّر فهم التاريخ';}
    return `<div class="fld"><label for="${id}">${esc(f.l)}</label>${inp}<div class="src">${chip}${s.note?`<span class="${s.cands?'pickme':''}">${esc(s.note)}</span>`:''}${extra?`<span>${esc(extra)}</span>`:''}</div>${cands}</div>`;}).join('')}${g==='توافق دراسة الجدوى مع طلب التمويل'?compatHTML():''}</div>`;}).join('');
@@ -1062,9 +1118,12 @@ $('groups').addEventListener('change',e=>{const id=e.target.dataset.f;if(!id)ret
 let R={};let dirty=false,currentId=null,lastSaved=null,allRows=[];
 const RECO={green:'أخضر — التوصية بالموافقة على التمويل',yellow:'أصفر — التوصية بالموافقة المشروطة',red:'أحمر — التوصية بالاعتذار عن التمويل',grey:'لا يمكن إصدار توصية بعد'};
 function evaluate(){
- const value=numV('value'),pct=numV('pct')??70,years=numV('years')||5,income=numV('income'),fixed=numV('fixed'),gross=numV('gross'),opex=numV('opex')||0,debts=numV('debts'),req=numV('requested');
+ const value=numV('value'),pct=numV('pct')??70,years=numV('years')||5,income=numV('income'),other=numV('otherIncome')||0,fixed=numV('fixed'),gross=numV('gross'),opex=numV('opex')||0,debts=numV('debts'),req=numV('requested');
  const fin=value!=null?value*pct/100:null,inst=fin!=null?fin/years:null;
- const cov=inst&&income!=null?income/inst:null,margin=inst!=null&&income!=null?income-inst:null;
+ /* دخل التغطية = صافي دخل المشروع + دخل سنوي آخر من المستندات الداعمة */
+ const covIncome=income!=null?income+other:null;
+ const cov=inst&&covIncome!=null?covIncome/inst:null,margin=inst!=null&&covIncome!=null?covIncome-inst:null;
+ const incTxt=income==null?'—':other>0?`دخل المشروع (${sar(income)}) + دخل سنوي آخر (${sar(other)}) = ${sar(covIncome)}`:`دخل المشروع (${sar(income)})`;
  let be=null;if(inst&&gross){const occ=(inst+opex)/gross;be={occ,vac:1-occ};}
  const pt=F.ptype.v,lic=F.licStatus.v;
  // المستندات الناقصة
@@ -1117,9 +1176,9 @@ function evaluate(){
  if(cov==null){status='grey';}
  else{
   if(cov<1){
-   if(fixedCovers){yel.push(`الدخل يغطي ${(cov*100).toFixed(0)}% من القسط فقط، والفجوة (${sar(gap)}) يغطيها دخل ثابت من القوائم (${sar(fixed)})`);}
-   else red.push(`دخل المشروع (${sar(income)}) أقل من القسط السنوي (${sar(inst)})`+(fixed!=null&&fixed>0?`، والدخل الثابت (${sar(fixed)}) لا يغطي الفجوة (${sar(gap)})`:fixed==null?'، ولم يُتحقق من دخل ثابت آخر':''));
-  }else if(cov<1.2){yel.push(`نسبة التغطية ${cov.toFixed(2)} أقل من 1.20`);}
+   if(fixedCovers){yel.push(`${incTxt} يغطي ${(cov*100).toFixed(0)}% من القسط فقط، والفجوة (${sar(gap)}) يغطيها دخل ثابت من القوائم (${sar(fixed)})`);}
+   else red.push(`${incTxt} أقل من القسط السنوي (${sar(inst)})`+(fixed!=null&&fixed>0?`، والدخل الثابت (${sar(fixed)}) لا يغطي الفجوة (${sar(gap)})`:fixed==null?'، ولم يُتحقق من دخل ثابت آخر':''));
+  }else if(cov<1.2){yel.push(`نسبة التغطية ${cov.toFixed(2)} أقل من 1.20 (${incTxt} مقابل قسط ${sar(inst)})`);}
   if(red.length)status='red';else if(yel.length)status='yellow';else status='green';
  }
  if(req!=null&&fin!=null&&req>fin*1.001){notes.push(`المبلغ المطلوب (${sar(req)}) أعلى من ${pct}% من تكلفة المشروع الإجمالية (${sar(fin)}).`);conds.push(`تمويل ${pct}% فقط (${sar(fin)}) وتتحمل الجهة الباقي (${sar(value-fin)}) ذاتياً`);}
@@ -1129,13 +1188,14 @@ function evaluate(){
  if(be){if(be.occ>1)notes.push('حتى مع الإشغال الكامل لا يغطي الإيراد القسط والمصاريف.');else notes.push(`نقطة تعادل الشغور: يحتمل المشروع شغوراً حتى ${(be.vac*100).toFixed(0)}% قبل أن يعجز عن تغطية القسط.`);}
  if(fixed==null&&cov!=null&&cov<1.2)notes.push('لم يُعثر في القوائم على دخل ثابت غير التبرعات، أو لم تُقرأ القوائم.');
  if(status!=='grey')conds.push('إيداع دخل المشروع في حساب مخصص يُستقطع منه القسط السنوي');
+ if(other>0&&status!=='grey')conds.push(`تخصيص الدخل السنوي الآخر (${sar(other)}) لسداد القسط مع دخل المشروع، وإثبات استمراره سنوياً`);
  /* خيارات الموافقة المشروطة: دخل آخر، رهن العقار، تقليل التمويل حتى يقل القسط */
  const opts=[];
  if(cov!=null&&cov<1.2&&inst){
-  const need=inst*1.2-income;
+  const need=inst*1.2-covIncome;
   if(fixed!=null&&fixed>=need)opts.push(`دخل آخر: تخصيص ${sar(need)} سنوياً من الدخل الثابت في القوائم المالية (${sar(fixed)}) لسداد القسط بتعهد مكتوب`);
   else opts.push(`دخل آخر: تقديم دخل ثابت إضافي لا يقل عن ${sar(need)} سنوياً (من أوقاف أو إيجارات أو عقود) يُخصص لسداد القسط`);
-  if(income>0){const maxFin=Math.floor(income/1.2*years/10000)*10000;
+  if(covIncome>0){const maxFin=Math.floor(covIncome/1.2*years/10000)*10000;
    if(maxFin>0&&maxFin<fin)opts.push(`تقليل التمويل: إلى ${sar(maxFin)} بدلاً من ${sar(fin)} ليصبح القسط السنوي ${sar(maxFin/years)} ونسبة التغطية 1.20، وتتحمل الجهة الفرق (${sar(fin-maxFin)}) إضافة إلى مساهمتها`);}
  }
  if(status==='yellow'||status==='red'){
@@ -1147,7 +1207,7 @@ function evaluate(){
  plus.forEach(p=>notes.unshift('نقطة قوة: '+p+'.'));
  unread.forEach(u=>notes.push('تعذّرت القراءة: '+u));
  const missData=[];if(value==null)missData.push('تكلفة المشروع الإجمالية');if(income==null)missData.push('دخل المشروع المتوقع');
- R={value,pct,years,fin,inst,income,cov,margin,be,fixed,debts,status,red,yel,conds:[...new Set(conds)],notes,missing,missData,req,opts};
+ R={value,pct,years,fin,inst,income,other,covIncome,cov,margin,be,fixed,debts,status,red,yel,conds:[...new Set(conds)],notes,missing,missData,req,opts};
  renderResult();
 }
 function renderResult(){
@@ -1165,7 +1225,8 @@ function renderResult(){
   [`التمويل المحسوب (${r.pct}% من التكلفة)`,sar(r.fin),'',`من تكلفة ${sar(r.value)} · ${S('value')}`],
   [`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'',`${sar(r.fin)} ÷ ${r.years}`],
   ['دخل المشروع المتوقع',sar(r.income),'',S('income')],
-  ['هل الدخل يغطي القسط؟',r.cov==null?'—':r.cov>=1?'يغطي القسط':'أقل من القسط',covCls,`نسبة التغطية ${covTxt} · الهامش ${r.margin==null?'—':sgn(r.margin)+' ريال'}`,r.cov],
+  ['دخل سنوي آخر',r.other>0?sar(r.other):'—',r.other>0?'ok':'',S('otherIncome')],
+  ['هل الدخل يغطي القسط؟',r.cov==null?'—':r.cov>=1?'يغطي القسط':'أقل من القسط',covCls,(r.other>0&&r.income!=null?`دخل المشروع ${sar(r.income)} + دخل سنوي آخر ${sar(r.other)} = ${sar(r.covIncome)} مقابل قسط ${sar(r.inst)} · `:'')+`نسبة التغطية ${covTxt} · الهامش ${r.margin==null?'—':sgn(r.margin)+' ريال'}`,r.cov],
   ['نقطة تعادل الشغور',r.be?(r.be.occ>1?'لا يغطي حتى بإشغال كامل':(r.be.vac*100).toFixed(0)+'% شغور'):'غير متوفرة',r.be?(r.be.occ>1?'bad':r.be.vac>=.2?'ok':'warn'):'',r.be?`إشغال التعادل ${(r.be.occ*100).toFixed(0)}% من إيراد ${sar(numV('gross'))}`:'تحتاج الإيراد عند الإشغال الكامل'],
   ['دخل ثابت غير التبرعات',fixedTxt,r.fixed>0?'ok':'',S('fixed')],
   ['ديون على الجهة',debtTxt,F.debtsFlag.v==='يوجد'?'warn':F.debtsFlag.v==='لا يوجد'?'ok':'',S(F.debtsFlag.v==='يوجد'?'debts':'debtsFlag')],
@@ -1205,6 +1266,8 @@ function memoHTML(){
  ${(()=>{const o=ownInfo();return o.v!=null?row('مساهمة الجهة',sar(o.v)+(r.value?' — '+pct1(o.v,r.value)+(o.v/r.value>=0.3-1e-9?' (مستوفية)':' (أقل من 30%)'):''),o.calc?'محسوب: تكلفة المشروع الإجمالية − مبلغ التمويل':S('own')):''})()}
  ${row(`القسط السنوي (${r.years} سنوات)`,sar(r.inst),'محسوب')}
  ${row('دخل المشروع المتوقع',sar(r.income),S('income'))}
+ ${r.other>0?row('دخل سنوي آخر',sar(r.other),S('otherIncome')):''}
+ ${r.other>0&&r.income!=null?row('دخل التغطية (المشروع + الآخر)',sar(r.covIncome),'مقابل قسط سنوي '+sar(r.inst)):''}
  ${row('هل الدخل يغطي القسط؟',r.cov==null?'—':(r.cov>=1?'يغطي':'أقل من القسط')+' — نسبة التغطية '+r.cov.toFixed(2),'')}
  ${row('الهامش بالريال',r.margin==null?'—':sgn(r.margin)+' ريال','')}
  ${row('نقطة تعادل الشغور',r.be?(r.be.occ>1?'لا يغطي حتى بإشغال كامل':(r.be.vac*100).toFixed(0)+'% شغور (إشغال '+(r.be.occ*100).toFixed(0)+'%)'):'غير متوفرة','')}
@@ -1287,7 +1350,7 @@ function payload(){
  const fl=[];SLOTS.forEach(s=>files[s.id].forEach(f=>fl.push({slot:s.id,slotName:s.name,name:f.name,err:f.err||null})));
  const r=R;
  const d={entity:F.entity.v||'',entityNorm:AR(F.entity.v),kind:F.kind.v,reqDate:F.reqDate.v||'',ptype:F.ptype.v,fields,
-  numbers:{value:r.value,pct:r.pct,years:r.years,financing:r.fin,installment:r.inst,income:r.income,margin:r.margin,coverage:r.cov,fixedIncome:r.fixed,debts:r.debts,requested:r.req,ownContribution:ownInfo().v,breakEven:r.be?{occupancy:r.be.occ,maxVacancy:r.be.vac}:null},
+  numbers:{value:r.value,pct:r.pct,years:r.years,financing:r.fin,installment:r.inst,income:r.income,otherIncome:r.other,coverageIncome:r.covIncome,margin:r.margin,coverage:r.cov,fixedIncome:r.fixed,debts:r.debts,requested:r.req,ownContribution:ownInfo().v,breakEven:r.be?{occupancy:r.be.occ,maxVacancy:r.be.vac}:null},
   recommendation:{status:r.status,label:RECO[r.status],reasons:r.why||[]},conditions:r.status==='grey'?[]:r.conds,notes:r.notes,missingDocs:r.missing,files:fl,approved:approved||null};
  return JSON.parse(JSON.stringify(d,(k,v)=>typeof v==='number'&&!isFinite(v)?null:v===undefined?null:v));
 }
