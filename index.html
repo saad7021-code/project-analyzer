@@ -791,7 +791,7 @@ function setC(id,list,note=''){
 const FUNDER=/سليمان\s*(?:بن\s*عبد\s*ال?عزيز\s*)?الراجحي|الراجحي\s*للتمويل|(?:ال)?تمويل\s*(?:ال)?تنموي|صندوق\s*(?:ال)?استدامة|Al[\s-]?Rajhi|Sustainability\s*Fund/i;
 const cleanName=s=>norm(String(s||'').replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|مسجلة|الجوال|البريد|العنوان|تفيد|تتقدم|ترغب|تطلب|تود|حيث|بأن|بان|وهي|وهو|تأسست|تاسست|المشهرة|المسجلة)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
 /* اسم جهة نظيف فقط: بلا حروف لاتينية، وليس عنوان شهادة/ترخيص، ويبدأ بجمعية/مؤسسة/شركة/وقف ونحوها */
-const nameOk=s=>{if(!s||/[A-Za-z]/.test(s))return false;const n=norm1(s);if(/شهاده|ترخيص|غير\s*ربحي|رخصه|سجل\s*تجاري|وزاره|هيئه\s*عامه|مساهمه|مبلغ|تمويل|تكلفه|اجماليه|سنوي|دخل|ايرادات|مصاريف/.test(n))return false;
+const nameOk=s=>{if(!s||/[A-Za-z]/.test(s))return false;const n=norm1(s);if(/شهاده|ترخيص|غير\s*ربحي|رخصه|سجل\s*تجاري|وزاره|هيئه\s*عامه|مساهمه|مبلغ|تمويل|تكلفه|اجماليه|سنوي|دخل|ايرادات|مصاريف|(?:^|\s)(?:بيانات|ثانيا|اولا|تعريف)(?:\s|$)/.test(n))return false;
  if(!/(?:^|\s)(?:ال)?(?:جمعيه|موسسه|شركه|وقف|صندوق|مركز|نادي|اتحاد|غرفه)\s/.test(' '+n+' '))return false;
  const ar=(s.match(/[\u0621-\u064A]/g)||[]).length;return ar>=8&&s.trim().split(/\s+/).length>=2&&s.trim().split(/\s+/).length<=9&&!FUNDER.test(s)&&!HEADERISH.test(s);};
 /* اسم الجهة من نموذج طلب التمويل فقط، من أعلى النموذج تحت «اسم الجمعية» أو «اسم الجهة» أو «اسم المنظمة».
@@ -845,6 +845,18 @@ function entityFromReq(){
  return cands[0];
 }
 
+/* نموذج «طلب تمويل الاستدامة» فيه خانة «اسم الجمعية» في أول مربع: الاسم يبدأ بجمعية فقط بس،
+   وتُرفض عبارات مؤسسة/وقف وعناوين الأقسام («ثانياً: بيانات المؤسسة») رفضاً تاماً */
+function reqAssocForm(){
+ for(const f of files.req){
+  if(/طلب\s*تمويل\s*(?:ال)?استدامه/.test(norm1(f.name||'')))return true;
+  if(!f.pages)continue;
+  const txt=norm1(f.pages.slice(0,3).map(pg=>pg.lines.map(L=>L.text).join(' ')).join(' ')).replace(/\s+/g,' ');
+  if(/اسم\s*(?:ال)?جمعيه|(?:ال)?جمعيه\s+اسم|طلب\s*تمويل\s*(?:ال)?استدامه/.test(txt))return true;
+ }
+ return false;
+}
+const entHeadingBad=v=>/(?:^|\s)(?:بيانات|ثانيا|اولا|تعريف)(?:\s|$)/.test(norm1(v));
 /* طبقة ثانية وثالثة لاسم الجهة: مسح عبارات «جمعية/مؤسسة/وقف + كلمات» في نص نموذج الطلب كله
    (لا يعتمد على مجاورة العنوان، لأن ترتيب الخلايا/الأسطر في PDF الحقيقي قد يفصل العنوان عن القيمة) */
 const ENT_START=new Set(['جمعيه','الجمعيه','موسسه','الموسسه','وقف','الوقف']);
@@ -858,13 +870,13 @@ function reqTokens(){
    const parts=(L.cells&&L.cells.length)?L.cells.map(c=>c.s):[L.text];
    for(const part of parts)for(const raw0 of String(part||'').split(/\s+/)){
     const raw=raw0.replace(/^[|：:،,؛;]+|[|：:،,؛;]+$/g,'');if(!raw)continue;
-    const n=norm1(raw).replace(/[():：،,.|؛;«»"']/g,'');
+    const n=norm1(raw).replace(/[():：،,.|؛;«»"']/g,'').replace(/\s+/g,'');
     if(n)toks.push({raw,n,p,i,seq:toks.length,f,line:L.text});
    }});});
   filesOut.push(toks);}
  return filesOut;
 }
-function entityPhraseScan(maxPage){
+function entityPhraseScan(maxPage,assocOnly){
  const cands=[];
  for(const toks of reqTokens()){
   const labelAt=[];
@@ -881,6 +893,8 @@ function entityPhraseScan(maxPage){
    const name=words.map(t=>t.raw).join(' ').replace(/\s+/g,' ').trim();
    const nn=norm1(name);
    if(/اداره\s*(?:ال)?املاك|مشغل/.test(nn))return;
+   if(entHeadingBad(name))return;
+   if(assocOnly&&!/^(?:ال)?جمعيه(?:\s|$)/.test(nn))return;
    if(!nameOk(name))return;
    let score=(startTok.p===0?100:startTok.p===1?70:startTok.p===2?50:20)
      +labelBonus(startTok.seq)+Math.min(words.length,8)*5+(rev?-8:0)
@@ -890,6 +904,7 @@ function entityPhraseScan(maxPage){
   for(let i=0;i<toks.length;i++){
    const t=toks[i];if(t.p>maxPage)continue;
    if(!ENT_START.has(t.n))continue;
+   if(assocOnly&&!['جمعيه','الجمعيه'].includes(t.n))continue;
    const prev=toks[i-1],prev2=toks[i-2];
    /* سياقات ليست اسماً: مساهمة الجمعية / اعتمادها على الجمعية / موقع إقامة الجمعية */
    if(prev&&['مساهمه','على','اقامه','الاقامه'].includes(prev.n))continue;
@@ -906,6 +921,34 @@ function entityPhraseScan(maxPage){
     fwd.push(u);
    }
    if(fwd.length>=3&&!(fwd[1]&&(ENT_PREP.has(fwd[1].n)||ENT_VERB.has(fwd[1].n))))pushCand(fwd,t,false);
+   /* جمع فضفاض: تجاوز حتى عنوانين/كلمتي توقف بين «جمعية» وأول كلمة اسم،
+      وتجاوز خانة متداخلة مثل «تاريخ التأسيس 5/5/2016» وسط الاسم */
+   if(assocOnly){
+    const DATE_LBL=new Set(['تاريخ','التاسيس','تاسيس','رقم','الترخيص','السجل','ترخيص','سجل']);
+    const loose=[t];let preSkip=0,midSkip=0;
+    for(let j=i+1;j<toks.length&&loose.length<9;j++){
+     const u=toks[j];
+     if(/^\(.+\)$/.test(u.raw)){if(loose.length>=3)loose.push(u);break;}
+     if(contentOk(u)){loose.push(u);continue;}
+     if(loose.length===1&&preSkip<2&&(ENT_STOP.has(u.n)||isNum(u))&&!ENT_PREP.has(u.n)&&!ENT_VERB.has(u.n)){preSkip++;continue;}
+     if(loose.length>=2&&midSkip<4&&(DATE_LBL.has(u.n)||isNum(u))){midSkip++;continue;}
+     break;
+    }
+    if(loose.length>=3&&loose.length>fwd.length)pushCand(loose,t,false);
+    /* ومعكوساً بنفس التجاوز */
+    if(i>=2){
+     const looseB=[t];let preB=0,midB=0;
+     for(let j=i-1;j>=0&&looseB.length<9;j--){
+      const u=toks[j];
+      if(/^\(.+\)$/.test(u.raw)){if(looseB.length>=3)looseB.push(u);break;}
+      if(contentOk(u)){looseB.push(u);continue;}
+      if(looseB.length===1&&preB<2&&(ENT_STOP.has(u.n)||isNum(u))&&!ENT_PREP.has(u.n)&&!ENT_VERB.has(u.n)){preB++;continue;}
+      if(looseB.length>=2&&midB<4&&(DATE_LBL.has(u.n)||isNum(u))){midB++;continue;}
+      break;
+     }
+     if(looseB.length>=3)pushCand(looseB,toks[i-looseB.length+1],true);
+    }
+   }
    /* اتجاه معكوس: (عازم) بعسير للكبار الحركية الإعاقة جمعية */
    if(i>=2){
     const back=[t];let ok=true;
@@ -930,12 +973,15 @@ function entityPhraseScan(maxPage){
  return [...byName.values()].sort((a,b)=>b.score-a.score||b.v.length-a.v.length)[0];
 }
 function entityBest(){
- const label=entityFromReq();
- const phrase=entityPhraseScan(2);
+ const assoc=reqAssocForm();
+ let label=entityFromReq();
+ if(label&&(entHeadingBad(label.v)||(assoc&&!/^(?:ال)?جمعيه(?:\s|$)/.test(norm1(label.v)))))label=null;
+ if(label&&assoc)label={...label,v:label.v.replace(/^الجمعية(?=\s)/,'جمعية')};
+ const phrase=entityPhraseScan(2,assoc);
  if(phrase&&(!label||phrase.score>=120||phrase.v.length>label.v.length))return phrase;
  if(label)return label;
  if(phrase)return phrase;
- return entityPhraseScan(999);
+ return entityPhraseScan(999,assoc);
 }
 const AR2=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 /* تكلفة المشروع الإجمالية — عبارات صريحة فقط حتى لا تُخلط بمبلغ التمويل أو مساهمة الجمعية أو التكاليف التشغيلية */
@@ -1156,13 +1202,16 @@ function extract(){
  /* اسم الجهة من أعلى نموذج طلب التمويل فقط تحت «اسم الجمعية/الجهة/المنظمة» — لا من الرخصة ولا من المستندات الداعمة، وبلا قائمة قيم محتملة */
  const ent=entityBest();
  if(ent)setF('entity',ent.v,ent.src);else setF('entity',null,null,'لم يُعثر عليه');
- // نوع الجهة
+ // نوع الجهة: نموذج فيه «اسم الجمعية»/طلب تمويل الاستدامة => جمعية أهلية حتماً
+ if(reqAssocForm())setF('kind','جمعية أهلية','نموذج طلب التمويل','من خانة «اسم الجمعية» في طلب تمويل الاستدامة');
+ else{
  let kd=collect(['lic'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني/i],s=>/شركه|company/i.test(norm1(s))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه|association/i.test(norm1(s))?'جمعية أهلية':null);
  if(!kd.length)kd=collect(['req'],[/نوع\s*(?:ال)?(?:منظمة|جهة|كيان|منشأة|منشاة)|(?:ال)?شكل\s*(?:ال)?قانوني|(?:ال)?صفة\s*(?:ال)?قانونية|Entity\s*Type|Legal\s*Form/i],s=>/شركه|company/i.test(norm1(s))?'شركة غير ربحية':/جمعيه|مؤسسه\s*اهليه|association/i.test(norm1(s))?'جمعية أهلية':null);
  if(kd.length)setC('kind',kd);
  else if(ent)setF('kind',/^(?:ال)?شركه/.test(norm1(ent.v))?'شركة غير ربحية':/^(?:ال)?موسسه/.test(norm1(ent.v))?'مؤسسة أهلية':/^(?:ال)?وقف/.test(norm1(ent.v))?'وقف':/جمعيه/.test(norm1(ent.v))?'جمعية أهلية':null,ent.src,'استُنتج من اسم الجهة');
  else if([...walk(['req'])].some(w=>w.p<=2&&/اسم\s*(?:ال)?جمعيه/.test(norm1(w.line))))setF('kind','جمعية أهلية','نموذج طلب التمويل','من عنوان «اسم الجمعية» في النموذج');
  else setF('kind',null);
+ }
  // تاريخ الطلب: كل صفحات النموذج، بما فيها جدول التوقيع والترويسة والتذييل
  {
   const datesInLine=line=>{const out=[];const src=norm1(lat(line));
@@ -1409,11 +1458,32 @@ function renderFields(){
    const cands=f.id!=='entity'&&!s.man&&s.cands&&s.cands.length>1?`<div class="cands" role="group" aria-label="القيم المحتملة">${s.cands.map((c,i)=>`<button type="button" class="cand" data-pick="${f.id}|${i}"><b>${esc((f.id==='finTotal'||f.id==='finTotalPrev')&&!isNaN(+c.v)?sgn(+c.v)+' ريال ('+(+c.v>=0?'فائض':'عجز')+')':f.t==='num'&&!isNaN(+c.v)?fmt(+c.v):f.t==='pct'?c.v+'%':c.v)}</b><span>${esc(c.src)}</span></button>`).join('')}</div>`:'';
    let extra='';if((f.id==='finTotal'||f.id==='finTotalPrev')&&s.v!==''&&!isNaN(+s.v))extra=+s.v>=0?'فائض بالموجب':'عجز بالسالب';if(f.t==='date'&&s.v){const p=parseDate(s.v);extra=p?(p.h?'يعادل '+gstr(p.date):''):'تعذّر فهم التاريخ';}
    const flab=f.id==='finTotal'?(F.finTotalYear.v?'مجموع لعام '+F.finTotalYear.v+' (ريال)':'مجموع لعام — (ريال)'):f.id==='finTotalPrev'?(F.finTotalPrevYear.v?'مجموع لعام '+F.finTotalPrevYear.v+' (ريال)':'مجموع العام السابق (ريال)'):f.l;
-   return `<div class="fld"><label for="${id}">${esc(flab)}</label>${inp}<div class="src">${chip}${s.note?`<span class="${s.cands?'pickme':''}">${esc(s.note)}</span>`:''}${extra?`<span>${esc(extra)}</span>`:''}</div>${cands}</div>`;}).join('')}${g==='توافق دراسة الجدوى مع طلب التمويل'?compatHTML():''}</div>`;}).join('');
+   return `<div class="fld"><label for="${id}">${esc(flab)}</label>${inp}${f.id==='entity'?`<div style="margin-top:6px"><button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من طلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>`:''}<div class="src">${chip}${s.note?`<span class="${s.cands?'pickme':''}">${esc(s.note)}</span>`:''}${extra?`<span>${esc(extra)}</span>`:''}</div>${cands}</div>`;}).join('')}${g==='توافق دراسة الجدوى مع طلب التمويل'?compatHTML():''}</div>`;}).join('');
  document.querySelectorAll('#groups [data-f],#groups [data-pick]').forEach(e=>e.disabled=!!approved);
  $('groups').classList.toggle('locked',!!approved);
 }
-$('groups').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const[id,i]=b.dataset.pick.split('|');const c=F[id].cands[+i];
+function reqPage1Text(){
+ const f=files.req.find(x=>x.pages&&x.pages.length);
+ if(!f)return '';
+ return f.pages[0].lines.map(L=>L.text).join('\n');
+}
+async function copyReqP1(){
+ const txt=reqPage1Text();const msg=$('copyReqMsg');
+ const done=t=>{if(msg)msg.textContent=t;say(t);};
+ if(!txt)return done('لا يوجد ملف في مربع نموذج طلب التمويل بعد.');
+ try{await navigator.clipboard.writeText(txt);return done('نُسخ نص أول صفحة ✓ الصقه عند همام.');}catch(e){}
+ try{
+  const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();
+  if(ok)return done('نُسخ نص أول صفحة ✓ الصقه عند همام.');
+ }catch(e){}
+ /* آخر حل: إظهار النص محدداً لينسخه سعد بنفسه */
+ let ta=$('reqP1Fallback');
+ if(!ta){ta=document.createElement('textarea');ta.id='reqP1Fallback';ta.rows=10;ta.readOnly=true;ta.style.width='100%';$('copyReqP1').after(ta);}
+ ta.value=txt;ta.focus();ta.select();
+ done('تعذّر النسخ التلقائي — النص ظاهر ومحدد، انسخه بـ Ctrl + C.');
+}
+$('groups').addEventListener('click',e=>{if(e.target.closest('#copyReqP1')){copyReqP1();return;}const b=e.target.closest('[data-pick]');if(!b)return;const[id,i]=b.dataset.pick.split('|');const c=F[id].cands[+i];
  F[id]={v:c.v,src:c.src,note:'اختيرت من عدة قيم محتملة',man:false};dirty=true;if(id==='licExp')deriveLic();renderFields();evaluate();});
 const numV=id=>{const v=lat(String(F[id].v||'')).replace(/[,،\s%٪]/g,'');return v===''||isNaN(+v)?null:+v;};
 $('groups').addEventListener('change',e=>{const id=e.target.dataset.f;if(!id)return;let v=e.target.value;
