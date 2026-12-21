@@ -493,7 +493,13 @@ const score=s=>KEYW.reduce((a,w)=>a+(s.split(w).length-1),0);
 const COMMON=new Set(['من','في','على','إلى','الى','عن','مع','أن','ان','التي','الذي','هذا','هذه','ريال','كما','حيث','بين','كل','عدد','نسبة','قيمة','إجمالي','اجمالي','مليون','ألف','سنة','المشروع','الجمعية','تكلفة','مبلغ','التمويل']);
 const lineScore=t=>t.split(/[\s|:،,.()]+/).reduce((a,w)=>a+(COMMON.has(w)?2:0)+(/^(?:وال|بال|لل|ال)[\u0621-\u064A]{2,}/.test(w)?1:0)-(/[\u0621-\u064A]{2,}لا$/.test(w)?1:0),0)+score(t);
 const revLine=l=>Array.from(l).reverse().join('').replace(/[0-9٠-٩][0-9٠-٩.,٫٬\/\-:]*[0-9٠-٩]/g,m=>Array.from(m).reverse().join(''));
-const norm=t=>String(t||'').normalize('NFKC').replace(/\u0640/g,'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ \t\u00a0]+/g,' ').trim();
+/* متغيرات حروف شائعة في ملفات وورد العربية (فارسية الشكل) تُوحَّد إلى العربية القياسية:
+   ی U+06CC وے U+06D2 وې وۍ إلى ي، ک U+06A9 وأخواتها إلى ك، ھ U+06BE وہ U+06C1 وۃ وۀ إلى ه */
+const UNI_CHARS={'\u06CC':'ي','\u06D2':'ي','\u06D0':'ي','\u06CD':'ي','\u06A9':'ك','\u06AA':'ك','\u06AB':'ك','\u06AC':'ك','\u06AD':'ك','\u06AE':'ك','\u06AF':'ك','\u06B0':'ك','\u06B1':'ك','\u06B2':'ك','\u06B3':'ك','\u06B4':'ك','\u06BE':'ه','\u06C1':'ه','\u06C3':'ه','\u06C0':'ه','\u06C2':'ه','\u067E':'ب','\u0686':'ج','\u0698':'ز','\u06A4':'ف','\u06B5':'ل','\u06B6':'ل','\u06B7':'ل','\u06B8':'ل','\u06B9':'ن','\u06BA':'ن','\u06BB':'ن','\u06BC':'ن','\u06BD':'ن'};
+const uniFix=t=>String(t||'').replace(/[\u067E\u0686\u0698\u06A4\u06A9-\u06BD\u06BE\u06C0-\u06C3\u06CC\u06CD\u06D0\u06D2]/g,c=>UNI_CHARS[c]||c);
+/* قوسان معكوسان في قراءة PDF: «)عازم(» تُعرض «(عازم)» */
+const fixParens=t=>String(t||'').replace(/\)\s*([\u0621-\u064A][\u0621-\u064A ]*?)\s*\(/g,'($1)');
+const norm=t=>uniFix(String(t||'').normalize('NFKC')).replace(/\u0640/g,'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ \t\u00a0]+/g,' ').trim();
 const HAS_AR=/[\u0600-\u06FF]/;
 function mkLine(cells){
  cells=cells.map(c=>({...c,s:norm(c.s)})).filter(c=>c.s);let t='';
@@ -675,8 +681,8 @@ const lat=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).
 const norm1=s=>String(s||'').split('').map(c=>{const o=c.codePointAt(0);
  if(o>=0x660&&o<=0x669)return String(o-0x660);if(o>=0x6F0&&o<=0x6F9)return String(o-0x6F0);
  if((o>=0x64B&&o<=0x652)||o===0x670||o===0x640)return ' ';
- return {'أ':'ا','إ':'ا','آ':'ا','ٱ':'ا','ة':'ه','ى':'ي','ؤ':'و','ئ':'ي','٬':',','٫':'.','٪':'%'}[c]||c;}).join('');
-const normSrc=src=>src.replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+ return {'أ':'ا','إ':'ا','آ':'ا','ٱ':'ا','ة':'ه','ى':'ي','ؤ':'و','ئ':'ي','٬':',','٫':'.','٪':'%'}[c]||UNI_CHARS[c]||c;}).join('');
+const normSrc=src=>uniFix(src).replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي');
 const reN=(re,g)=>new RegExp(normSrc(re.source),(re.flags.includes('g')?re.flags:re.flags+'g').replace(g?'':'g',''));
 const matchN=(line,re)=>norm1(line).match(reN(re));
 const testN=(re,line)=>reN(re).test(norm1(line));
@@ -789,9 +795,9 @@ function setC(id,list,note=''){
  F[id]={v:'',src:null,note:`وُجدت ${list.length} قيم محتملة — اختر الصحيحة`,man:false,cands:list.slice(0,6).map(c=>({v:String(c.v),src:c.src,note:c.note||note}))};
 }
 const FUNDER=/سليمان\s*(?:بن\s*عبد\s*ال?عزيز\s*)?الراجحي|الراجحي\s*للتمويل|(?:ال)?تمويل\s*(?:ال)?تنموي|صندوق\s*(?:ال)?استدامة|Al[\s-]?Rajhi|Sustainability\s*Fund/i;
-const cleanName=s=>norm(String(s||'').replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|مسجلة|الجوال|البريد|العنوان|تفيد|تتقدم|ترغب|تطلب|تود|حيث|بأن|بان|وهي|وهو|تأسست|تاسست|المشهرة|المسجلة)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
+const cleanName=s=>fixParens(norm(String(s||'')).replace(/^[\s:：\-–|.]+/,'').split(/\s*\|\s*|\s+(?:رقم|تاريخ|السجل|الترخيص|المدينة|المنطقة|برقم|المسجلة|مسجلة|الجوال|البريد|العنوان|تفيد|تتقدم|ترغب|تطلب|تود|حيث|بأن|بان|وهي|وهو|تأسست|تاسست|المشهرة|المسجلة)(?=\s|$|[:：])/)[0].replace(/[:：\-–|.،,]+$/,'')).slice(0,90);
 /* اسم جهة نظيف فقط: بلا حروف لاتينية، وليس عنوان شهادة/ترخيص، ويبدأ بجمعية/مؤسسة/شركة/وقف ونحوها */
-const nameOk=s=>{if(!s||/[A-Za-z]/.test(s))return false;const n=norm1(s);if(/شهاده|ترخيص|غير\s*ربحي|رخصه|سجل\s*تجاري|وزاره|هيئه\s*عامه|مساهمه|مبلغ|تمويل|تكلفه|اجماليه|سنوي|دخل|ايرادات|مصاريف|(?:^|\s)(?:بيانات|ثانيا|اولا|تعريف)(?:\s|$)/.test(n))return false;
+const nameOk=s=>{if(!s||/[A-Za-z\u00C0-\u02FF\u1E00-\u1EFF]/.test(s))return false;const n=norm1(s);if(/شهاده|ترخيص|غير\s*ربحي|رخصه|سجل\s*تجاري|وزاره|هيئه\s*عامه|مساهمه|مبلغ|تمويل|تكلفه|اجماليه|سنوي|دخل|ايرادات|مصاريف|(?:^|\s)(?:بيانات|ثانيا|اولا|تعريف)(?:\s|$)/.test(n))return false;
  if(!/(?:^|\s)(?:ال)?(?:جمعيه|موسسه|شركه|وقف|صندوق|مركز|نادي|اتحاد|غرفه)\s/.test(' '+n+' '))return false;
  const ar=(s.match(/[\u0621-\u064A]/g)||[]).length;return ar>=8&&s.trim().split(/\s+/).length>=2&&s.trim().split(/\s+/).length<=9&&!FUNDER.test(s)&&!HEADERISH.test(s);};
 /* اسم الجهة من الرخصة نفسها أولاً (خانة «اسم المنظمة»)، فإن تعذّرت قراءتها نظيفة فمن أعلى نموذج طلب التمويل
@@ -890,7 +896,7 @@ function entityPhraseScan(maxPage,assocOnly){
   const contentOk=t=>/[\u0621-\u064A]{2,}/.test(t.n)&&!ENT_STOP.has(t.n)&&!ENT_PREP.has(t.n)&&!ENT_VERB.has(t.n)&&!isNum(t);
   const pushCand=(words,startTok,rev)=>{
    if(words.length<3)return;
-   const name=words.map(t=>t.raw).join(' ').replace(/\s+/g,' ').trim();
+   const name=fixParens(uniFix(words.map(t=>t.raw).join(' '))).replace(/\s+/g,' ').trim();
    const nn=norm1(name);
    if(/اداره\s*(?:ال)?املاك|مشغل/.test(nn))return;
    if(entHeadingBad(name))return;
@@ -1047,7 +1053,7 @@ function entityFromLicence(){
    if(words.length<3&&dist>20)return;
    if(['اهليه','الاهليه','اهلي','الاهلي'].includes(words[1].n))return; /* «جمعية أهلية» نوع لا اسم */
    if(words.some((t,k)=>t.n==='المركز'&&toks[t.seq+1]&&toks[t.seq+1].n==='الوطني'))return;
-   const name=[LIC_START[words[0].n],...words.slice(1).map(t=>t.raw)].join(' ').replace(/\s+/g,' ').trim();
+   const name=fixParens(uniFix([LIC_START[words[0].n],...words.slice(1).map(t=>t.raw)].join(' '))).replace(/\s+/g,' ').trim();
    if(!nameOk(name)||entHeadingBad(name)||testN(MGMT,name))return;
    if(/(?:ال)?مركز\s+(?:ال)?وطني|وزاره|شهاده\s*ترخيص/.test(norm1(name)))return;
    const score=(startTok.p===0?100:startTok.p===1?60:20)
@@ -1112,7 +1118,7 @@ function kindFromLicence(){
  return best;
 }
 const kindFromName=v=>!v?null:/^(?:ال)?شركه/.test(norm1(v))?'شركة غير ربحية':/^(?:ال)?موسسه/.test(norm1(v))?'مؤسسة أهلية':/^(?:ال)?وقف/.test(norm1(v))?'وقف':/^(?:ال)?جمعيه/.test(norm1(v))?'جمعية أهلية':null;
-const AR2=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+const AR2=s=>uniFix(String(s||'').normalize('NFKC')).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 /* تكلفة المشروع الإجمالية — عبارات صريحة فقط حتى لا تُخلط بمبلغ التمويل أو مساهمة الجمعية أو التكاليف التشغيلية */
 const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع|استثمار|استثمارية|إنشاء|انشاء)|(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)\s*(?:ال)?(?:إجمالية|اجمالية|كلية|كاملة)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)|(?:ال)?(?:تكلفة|تكاليف)\s*(?:ال)?استثمارية(?:\s*(?:ال)?(?:إجمالية|اجمالية|كلية))?(?:\s*(?:لل)?مشروع)?|(?:إجمالي|اجمالي)\s*(?:ال)?استثمار|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)|Total\s*Investment/i,
  /قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية\s*(?:لل)?مشروع/i];
@@ -1839,7 +1845,7 @@ $('sample').addEventListener('click',()=>{
 const pad=n=>String(n).padStart(2,'0');
 const fmtTime=d=>d?`${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`:'';
 const tsStr=t=>{try{return t&&t.toDate?fmtTime(t.toDate()):'';}catch(e){return '';}};
-const AR=s=>String(s||'').normalize('NFKC').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase();
+const AR=s=>uniFix(String(s||'').normalize('NFKC')).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase();
 const views={login:$('viewLogin'),hist:$('viewHistory'),an:$('viewAnalyzer')};
 function show(v){
  $('booting').hidden=true;Object.entries(views).forEach(([k,el])=>el.hidden=k!==v);$('nav').hidden=v==='login';
