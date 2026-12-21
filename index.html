@@ -580,6 +580,12 @@ async function readPdf(f,prog,sid){
  const FIN_OCR_MAX=8;
  /* يُكتفى بنص الملف إذا ظهر مجموعا عامين؛ وإن ظهر واحد فقط تُقرأ الممسوحة بحدها بحثاً عن الثاني */
  const finFound=()=>{if(sid!=='fin')return false;let hits=0;
+  /* نموذج ملخص القوائم المالية: «الصافي» النهائي بعد إجمالي إيرادات ومكاسب وإجمالي مصروفات وخسائر */
+  const flines=norm1(pages.map(p=>p.text).join('\n')).split('\n');
+  const hasRev=flines.some(l=>/اجمالي\s*(?:ال)?ايرادات\s*و\s*(?:ال)?مكاسب/.test(l)&&!/مقيده|اوقاف/.test(l));
+  const hasExp=flines.some(l=>/اجمالي\s*(?:ال)?مصروفات\s*و\s*(?:ال)?خساير/.test(l)&&!/مقيده|اوقاف/.test(l));
+  const hasSafi=flines.some(l=>/(?:^|[\s|])(?:ال)?صافي(?:$|[\s|:：])/.test(l));
+  if(hasRev&&hasExp&&hasSafi)return true;
   for(const pg of pages)for(const ln of lat(pg.text).split('\n')){
    if(!/(?:فائض|عجز|صافي\s*نتيجة|التغير\s*في\s*صافي\s*الأصول|المجموع\s*النهائي)/.test(ln))continue;
    const am=(ln.match(/\(?\d{1,3}(?:,\d{3})+/g)||[]).length;if(am>=2)return true;if(am===1&&++hits>=2)return true;}
@@ -895,6 +901,86 @@ function finTotals(){
   const ys=[...lat(pg).matchAll(/(?:سنة|سنه|عام|المنتهية|المنتهيه|كما في)[^\n]{0,30}?(20[1-3]\d|14[3-5]\d)/g)].map(x=>+x[1]).filter(y=>(y>=2015&&y<=2030)||(y>=1435&&y<=1450));
   if(ys.length)return Math.max(...ys);
   const fy=(lat(w.f.name).match(/\b(20[1-3]\d|14[3-5]\d)\b/)||[])[1];return fy?+fy:null;};
+ const addCand=(v,yr,w,cellText,note,score,trustSign)=>{v=signFix(v,w,cellText,trustSign);
+  const cand={v,yr:yr||null,src:srcOf(w),note:(v>0?'فائض بالموجب':v<0?'عجز بالسالب':'صفر')+(yr?` — سنة ${yr}`:'')+(note?` · ${note}`:''),score};
+  if(yr){const old=byYear.get(yr);if(!old||cand.score>old.score)byYear.set(yr,cand);}
+  else if(!unknown.some(u=>u.v===v&&Math.abs(u.score-cand.score)<1))unknown.push(cand);};
+ /* نموذج ملخص القوائم المالية: صفوف «الصافي» فرعية (مقيدة/غير مقيدة/أوقاف) ثم «الصافي» النهائي
+    تحت «إجمالي الإيرادات والمصاريف» بعد إجمالي إيرادات ومكاسب وإجمالي مصروفات وخسائر.
+    لا يُؤخذ إلا الصافي النهائي: يُفضَّل ما تحقق حسابياً (إيرادات − مصروفات = الصافي)، ثم ما تحت
+    القسم النهائي، ثم آخر «الصافي» في الملف. السنوات من عناوين الأعمدة كتواريخ 2025/12/31. */
+ const yearsInCell=c=>{const s=lat(c.s);const out=[];
+  const re=/(20[1-3]\d|14[3-5]\d)\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{1,2}|\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*(20[1-3]\d|14[3-5]\d)|\b(20[1-3]\d|14[3-5]\d)\b/g;let m;
+  while((m=re.exec(s))){const y=+(m[1]||m[2]||m[3]);
+   if(!((y>=2015&&y<=2030)||(y>=1435&&y<=1450)))continue;
+   const frac=s.length?(m.index+m[0].length/2)/s.length:.5;
+   out.push({y,x:(c.x0||0)+((c.x1||0)-(c.x0||0))*frac});}
+  return out;};
+ const safiHeaders=w=>{let fallback=null;
+  for(let k=w.i-1;k>=0&&k>=w.i-80;k--){const seen=new Map();
+   for(const c of w.ls[k].cells)for(const h of yearsInCell(c))if(!seen.has(h.y))seen.set(h.y,h);
+   const ys=[...seen.values()];
+   if(ys.length>=2)return ys;
+   if(ys.length&&!fallback)fallback=ys;}
+  return fallback||[];};
+ const rowVals=(L,labelCell)=>{const out=[];
+  for(const c of L.cells){if(c===labelCell)continue;
+   const ns=signedNumsIn(c.s,0);const x=((c.x0||0)+(c.x1||0))/2;
+   ns.forEach(v=>out.push({v,x,cellText:c.s}));}
+  return out;};
+ const mapVals=(vals,headers)=>{const map=new Map();if(!vals.length)return map;
+  if(headers.length>=2){
+   if(vals.length===headers.length){const vs=vals.slice().sort((a,b)=>a.x-b.x),hs=headers.slice().sort((a,b)=>a.x-b.x);
+    vs.forEach((o,i)=>map.set(hs[i].y,o));}
+   else for(const o of vals){const h=headers.slice().sort((a,b)=>Math.abs(a.x-o.x)-Math.abs(b.x-o.x))[0];
+    if(!map.has(h.y))map.set(h.y,o);}
+  }else if(headers.length===1){
+   const sorted=vals.slice().sort((a,b)=>Math.abs(a.x-headers[0].x)-Math.abs(b.x-headers[0].x));
+   map.set(headers[0].y,sorted[0]);if(sorted[1])map.set(headers[0].y-1,sorted[1]);
+  }else vals.forEach((o,i)=>map.set('u'+i,o));
+  return map;};
+ const REV_RE=/اجمالي\s*(?:ال)?ايرادات\s*و\s*(?:ال)?مكاسب/,EXP_RE=/اجمالي\s*(?:ال)?مصروفات\s*و\s*(?:ال)?خساير/;
+ const SEC_RE=/اجمالي\s*(?:ال)?ايرادات\s*و\s*(?:ال)?(?:مصاريف|مصروفات)/;
+ const rowAbove=(w,re,excludeSub)=>{for(let k=w.i-1;k>=0&&k>=w.i-10;k--){const L=w.ls[k],nl=norm1(L.text);
+   if(!re.test(nl))continue;
+   if(excludeSub&&/مقيده|اوقاف/.test(nl))continue;
+   return {L,labelCell:L.cells.find(c=>re.test(norm1(c.s)))||null};}
+  return null;};
+ const safiBest=new Map();
+ for(const w of walk(['fin'])){
+  const labelCell=w.L.cells.find(c=>/^(?:ال)?صافي\s*[:：]?$/.test(norm1(c.s).trim()))
+   ||w.L.cells.find(c=>/^(?:ال)?صافي(?=[\s:：])/.test(norm1(c.s).trim())&&signedNumsIn(c.s,0).length);
+  if(!labelCell)continue;
+  let vals=rowVals(w.L,labelCell);
+  if(!vals.length){const extra=signedNumsIn(labelCell.s,0);
+   if(extra.length)vals=[{v:extra[0],x:((labelCell.x0||0)+(labelCell.x1||0))/2,cellText:labelCell.s}];}
+  if(!vals.length)continue;
+  const headers=safiHeaders(w);
+  let map=mapVals(vals,headers);
+  const rev=rowAbove(w,REV_RE,true),exp=rowAbove(w,EXP_RE,true),sec=rowAbove(w,SEC_RE,true);
+  const revMap=rev?mapVals(rowVals(rev.L,rev.labelCell),headers):new Map();
+  const expMap=exp?mapVals(rowVals(exp.L,exp.labelCell),headers):new Map();
+  const validate=mp=>{let matches=0,checked=0;
+   for(const [yr,o] of mp){if(typeof yr!=='number'||!revMap.has(yr)||!expMap.has(yr))continue;
+    checked++;const diff=revMap.get(yr).v-expMap.get(yr).v;
+    if(Math.abs(diff-o.v)<=1)matches++;
+    else if(Math.abs(Math.abs(diff)-Math.abs(o.v))<=1){o.v=diff;o.signFixed=true;matches++;}}
+   return {matches,checked};};
+  let val=validate(map);
+  /* رقمان في خلية واحدة: ترتيبهما في النص قد ينعكس، فالتحقق الحسابي يحسم نسبتهما للعامين */
+  if(headers.length>=2&&vals.length===2&&vals[0].cellText===vals[1].cellText&&val.matches<val.checked){
+   const swapped=new Map([...map.entries()].reverse().map(([yr],i)=>[yr,[...map.values()][i]]));
+   const v2=validate(swapped);if(v2.matches>val.matches){map=swapped;val=v2;}}
+  const score=val.matches*1000+(rev&&exp?400:0)+(sec?200:0)+w.p*10+w.i/1000;
+  const old=safiBest.get(w.f);
+  if(!old||score>old.score)safiBest.set(w.f,{w,map,score,matches:val.matches,checked:val.checked,hasRevExp:!!(rev&&exp)});}
+ for(const b of safiBest.values()){
+  for(const [yr,o] of b.map){
+   const y=typeof yr==='number'?yr:null;
+   const note='«الصافي» النهائي في نموذج ملخص القوائم المالية'+(y?` · عمود سنة ${y}`:'')
+    +(b.matches?' · تحقق: إجمالي إيرادات ومكاسب − إجمالي مصروفات وخسائر = الصافي':'')
+    +(o.signFixed?' · صُححت الإشارة بالتحقق الحسابي':'');
+   addCand(o.v,y,b.w,o.cellText,note,10000+b.score+(y||0)-o.x/100000,true);}}
  FIN_TOTAL_T.forEach((re,tier)=>{
   for(const w of walk(['fin'])){const m=matchN(w.line,re);if(!m)continue;
    const lc=cellAt(w.L,m.index);
@@ -902,10 +988,7 @@ function finTotals(){
    const headers=yearOf(w);
    const pgTxt=norm1(w.f.pages[w.p].text);
    const base=(/قائمه\s*(?:ال)?انشطه|ملخص\s*(?:ال)?قوائم|قوائم\s*(?:ال)?ماليه/.test(pgTxt)?5:0)-tier*100-w.p*0.01;
-   const add=(v,yr,cellText,note,trustSign)=>{v=signFix(v,w,cellText,trustSign);
-    const cand={v,yr:yr||null,src:srcOf(w),note:(v>=0?'فائض بالموجب':'عجز بالسالب')+(yr?` — سنة ${yr}`:'')+(note?` · ${note}`:''),score:base+(yr?yr:0)};
-    if(yr){const old=byYear.get(yr);if(!old||cand.score>old.score)byYear.set(yr,cand);}
-    else if(!unknown.some(u=>u.v===v))unknown.push(cand);};
+   const add=(v,yr,cellText,note,trustSign)=>addCand(v,yr,w,cellText,note,base+(yr?yr:0),trustSign);
    if(headers.length&&numCells.length){
     for(const c of numCells){
      const cx=(c.x0+c.x1)/2;
