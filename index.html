@@ -689,8 +689,10 @@ const testN=(re,line)=>reN(re).test(norm1(line));
 const DATE_RE=/(\d{1,4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,4})/;
 const MONTHS={'محرم':[1,'h'],'صفر':[2,'h'],'ربيع الأول':[3,'h'],'ربيع الاول':[3,'h'],'ربيع الآخر':[4,'h'],'ربيع الثاني':[4,'h'],'ربيع الاخر':[4,'h'],'جمادى الأولى':[5,'h'],'جمادى الاولى':[5,'h'],'جمادى الآخرة':[6,'h'],'جمادى الثانية':[6,'h'],'جمادى الاخرة':[6,'h'],'رجب':[7,'h'],'شعبان':[8,'h'],'رمضان':[9,'h'],'شوال':[10,'h'],'ذو القعدة':[11,'h'],'ذي القعدة':[11,'h'],'ذو الحجة':[12,'h'],'ذي الحجة':[12,'h'],'يناير':[1,'g'],'فبراير':[2,'g'],'مارس':[3,'g'],'أبريل':[4,'g'],'ابريل':[4,'g'],'مايو':[5,'g'],'يونيو':[6,'g'],'يوليو':[7,'g'],'أغسطس':[8,'g'],'اغسطس':[8,'g'],'سبتمبر':[9,'g'],'أكتوبر':[10,'g'],'اكتوبر':[10,'g'],'نوفمبر':[11,'g'],'ديسمبر':[12,'g']};
 const MON_RE=new RegExp('(\\d{1,2})\\s*('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).join('|')+')\\s*(\\d{4})');
+/* أرقام النقاط الآلافية: 4.600.000 تعني 4,600,000 لا تاريخاً ولا 4.6 — عبارات التكلفة المتنوعة وأرقام النقاط الآلافية (ونام) */
+const dotThousands=s=>String(s).replace(/\b(\d{1,3})((?:\.\d{3})+)\b/g,(m,a,b)=>a+b.replace(/\./g,','));
 function numsIn(s,min=1000){
- s=lat(s).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
+ s=dotThousands(lat(s)).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
  s=s.replace(/(\d) (\d{3})(?![\d])/g,'$1,$2').replace(/(\d) (\d{3})(?![\d])/g,'$1,$2');
  const out=[];const re=/\(?(\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}(?![\d])|\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\)?\s*(%|٪|في\s*المئة|بالمئة)?\s*(?:ريال\s*)?(مليار|مليون|ملايين|ألف|الف|آلاف|الاف|million|m\b|thousand|k\b)?/gi;let m;
  while((m=re.exec(s))){if(m[2])continue;let raw=m[1];if(/^\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}$/.test(raw))raw=raw.split(/[,،]/).reverse().join(',');let v=parseFloat(raw.replace(/[,،]/g,''));const u=(m[3]||'').toLowerCase();
@@ -1120,8 +1122,8 @@ function kindFromLicence(){
 const kindFromName=v=>!v?null:/^(?:ال)?شركه/.test(norm1(v))?'شركة غير ربحية':/^(?:ال)?موسسه/.test(norm1(v))?'مؤسسة أهلية':/^(?:ال)?وقف/.test(norm1(v))?'وقف':/^(?:ال)?جمعيه/.test(norm1(v))?'جمعية أهلية':null;
 const AR2=s=>uniFix(String(s||'').normalize('NFKC')).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
 /* تكلفة المشروع الإجمالية — عبارات صريحة فقط حتى لا تُخلط بمبلغ التمويل أو مساهمة الجمعية أو التكاليف التشغيلية */
-const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع|استثمار|استثمارية|إنشاء|انشاء)|(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)\s*(?:ال)?(?:إجمالية|اجمالية|كلية|كاملة)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)|(?:ال)?(?:تكلفة|تكاليف)\s*(?:ال)?استثمارية(?:\s*(?:ال)?(?:إجمالية|اجمالية|كلية))?(?:\s*(?:لل)?مشروع)?|(?:إجمالي|اجمالي)\s*(?:ال)?استثمار|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)|Total\s*Investment/i,
- /قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية\s*(?:لل)?مشروع/i];
+const VALUE_T=[/(?:إجمالي|اجمالي)\s*(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع|استثمار|استثمارية|إنشاء|انشاء)|(?:إجمالي|اجمالي)\s*(?:ال)?(?:تكلفة|تكاليف)(?:\s*(?:ال)?(?:مشروع|استثمارية))?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:مبلغ|مشروع)|مبلغ\s*(?:ال)?مشروع|(?:ال)?مبلغ\s*(?:ال)?إجمالي\s*(?:لل)?مشروع|(?:ال)?(?:قيمة|تكلفة|تكاليف)\s*(?:ال)?(?:مشروع)\s*(?:ال)?(?:إجمالية|اجمالية|كلية|كاملة)?|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:إجمالية|اجمالية|كلية)\s*(?:لل)?(?:مشروع)|(?:ال)?(?:تكلفة|تكاليف)\s*(?:ال)?استثمارية(?:\s*(?:ال)?(?:إجمالية|اجمالية|كلية))?(?:\s*(?:لل)?مشروع)?|(?:إجمالي|اجمالي)\s*(?:ال)?استثمار|Total\s*Project\s*(?:Cost|Value)|Project\s*(?:Cost|Value)|Total\s*Investment/i,
+ /قيمة\s*(?:ال)?(?:عقار|مبنى|العقار|المبنى)|سعر\s*(?:ال)?شراء|(?:ال)?تكلفة\s*(?:ال)?تقديرية\s*(?:لل)?مشروع|(?:إجمالي|اجمالي)\s*(?:ال)?مبلغ|(?:ال)?مبلغ\s*(?:ال)?(?:إجمالي|اجمالي|الكلي)|(?:ال)?(?:قيمة|تكلفة)\s*(?:ال)?(?:كلية|كاملة)/i];
 const NOT_COST=/مساهمة|ذاتي|المتوفر|المتوافر|مطلوب|مبلغ\s*(?:ال)?تمويل|(?:ال)?قرض|حصة|تشغيل|سنوي|شهري|يومي|بضاعة|إيراد|ايراد|تراكمي|تدفقات|مضاف|عائد|دخل|صافي|قسط|تغطية|ربح/;
 const notCost=(w,m)=>{const c=cellAt(w.L,m.index);const a=Math.max(c.a,m.index-30),b=Math.min(c.b,m.index+m[0].length+18);return NOT_COST.test(w.L.text.slice(a,m.index)+' '+w.L.text.slice(m.index+m[0].length,b));};
 /* إجمالي جدول «التكاليف الاستثمارية» إذا لم يُذكر الرقم بجانب العنوان */
@@ -1168,7 +1170,7 @@ const ptypeOf=s=>{s=String(s||'');const t=[];if(/بناء|إنشاء|انشاء|
 const LICEXP_T=[/تاريخ\s*(?:ال)?انتهاء(?:\s*(?:ال)?(?:رخصة|ترخيص|شهادة|صلاحية|سريان|التسجيل))?|تاريخ\s*(?:ال)?نهاية|ينتهي(?:\s*في)?|تنتهي(?:\s*في)?|صالح(?:ة)?\s*(?:حتى|إلى|الى|لغاية)|سارية?\s*(?:حتى|إلى|الى|لغاية)|نهاية\s*(?:ال)?صلاحية|Expiry\s*Date|Expiration\s*Date|Valid\s*(?:Until|To|Till|Thru)|Expires?(?:\s*On)?/i];
 /* أرقام موقّعة: (180,000) أو ‎-180,000‎ سالب، و+250,000 موجب — للمجموع النهائي (فائض/عجز) */
 function signedNumsIn(s,min=1000){
- s=lat(s).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
+ s=dotThousands(lat(s)).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
  const out=[];const re=/(\()\s*(\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(\))|([+\-−])\s*(\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)|(\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*([+\-−])(?![\d])|(\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s*(?:%|٪))?/g;let m;
  while((m=re.exec(s))){if(m[9])continue;let v=parseFloat(String(m[2]||m[5]||m[6]||m[8]).replace(/[,،]/g,''));
   if(m[1]&&m[3])v=-v;else if(m[4])v=(m[4]==='+'?1:-1)*v;else if(m[7])v=(m[7]==='+'?1:-1)*v;
@@ -1333,11 +1335,47 @@ function cascade(id,slots,tiers,get,same=sameNum,skip,noteFirst=''){
  setC(id,first.c,note);return first.c;
 }
 const MGMT=/إدارة\s*(?:ال)?(?:أملاك|املاك)|(?:إدارة|تشغيل|صيانة)\s*(?:ال)?(?:مشاريع|مرافق|عقارات|المبنى|المشروع)|للإدارة|للتشغيل|إدارة\s*وتشغيل|مرخصة\s*في/;
+/* نوع المشروع من خانته في النموذج: أقرب كلمة بناء/شراء/إسناد لعنوان «نوع المشروع» ولو فصلتهما خلايا */
+function ptypeNearLabel(slots){
+ const VAL={'بناء':'بناء','انشاء':'بناء','إنشاء':'بناء','تشييد':'بناء','شراء':'شراء','تملك':'شراء','استحواذ':'شراء','اسناد':'إسناد حكومي','إسناد':'إسناد حكومي'};
+ let best=null;
+ for(const sid of slots)for(const toks of slotTokens(sid)){
+  for(let i=0;i<toks.length-1;i++){
+   if(!((toks[i].n==='نوع'||toks[i].n==='طبيعه')&&(toks[i+1].n==='المشروع'||toks[i+1].n==='مشروع')))continue;
+   for(let d=1;d<=8;d++)for(const j of [i+1+d,i-d]){
+    const t=toks[j];if(!t||t.p>2)continue;
+    const v=VAL[t.n]||VAL[t.raw];if(!v)continue;
+    if(v==='بناء'&&toks[j-1]&&toks[j-1].n==='رخصه')continue; /* رخصة بناء ليست نوع المشروع */
+    const score=100-d*8-(sid==='req'?0:20);
+    if(!best||score>best.score)best={v,src:`${SLOTNAME[sid]} — ${t.f.name}${t.f.kind==='pdf'?` · ص ${t.p+1}`:''}`,score};
+   }}}
+ return best;
+}
+/* احتياط دراسة الجدوى: أكبر مبلغ إجمالي مذكور بجانب إجمالي/المبلغ الإجمالي هو تكلفة المشروع،
+   ما لم يساوِ التمويل أو المساهمة أو يكن دخلاً/إيراداً/قسطاً */
+function feasLargestTotal(req,own){
+ const cands=[];
+ for(const w of walk(['feas'])){
+  const nl=norm1(w.line);
+  if(!/اجمالي|المبلغ\s*(?:ال)?كلي|تكلفه|تكاليف|قيمه\s*(?:ال)?مشروع|مبلغ\s*(?:ال)?مشروع/.test(nl))continue;
+  if(/دخل|ايراد|قسط|تشغيل|سنوي|شهري|عائد|ربح|مساهمه|مبلغ\s*(?:ال)?تمويل|المبلغ\s*(?:ال)?مطلوب/.test(nl))continue;
+  for(const v of numsIn(w.line,10000)){
+   if(req!=null&&Math.abs(v-req)<=1)continue;
+   if(own!=null&&Math.abs(v-own)<=1)continue;
+   if(req!=null&&v<=req)continue;
+   cands.push({v,src:srcOf(w)+' · أكبر مبلغ إجمالي في دراسة الجدوى'});
+  }}
+ if(!cands.length)return [];
+ const mx=Math.max(...cands.map(c=>c.v));
+ return [cands.find(c=>c.v===mx)];
+}
 function extract(){
  /* اسم الجهة من الرخصة نفسها أولاً («اسم المنظمة»)، فإن تعذّرت قراءتها نظيفة فمن أعلى نموذج طلب التمويل
     تحت «اسم الجمعية/الجهة» — لا من المستندات الداعمة، وبلا قائمة قيم محتملة */
  const licEnt=entityFromLicence();
- const ent=licEnt||entityBest();
+ const formEnt=entityBest();
+ /* اسم الرخصة النظيف أولاً، إلا إذا كان اسم النموذج امتداداً له بلقب مقتبس في سطر ملتف («ونام») فهو الأكمل */
+ const ent=(licEnt&&formEnt&&norm1(formEnt.v).startsWith(norm1(licEnt.v))&&formEnt.v.length>licEnt.v.length)?formEnt:(licEnt||formEnt);
  if(ent)setF('entity',ent.v,ent.src);else setF('entity',null,null,'لم يُعثر عليه');
  // نوع الجهة من الرخصة نفسها أولاً («نوع المنظمة»)، ثم استنتاج/احتياطيات النموذج
  const licKind=kindFromLicence();
@@ -1395,8 +1433,10 @@ function extract(){
  if(ln){const mm=lat(ln.w.line.slice(ln.m.index+ln.m[0].length)+' '+ln.w.next).match(/\d[\d\-\/]{2,}/);setF('licNo',mm&&mm[0],ln.src);}else setF('licNo',null);
  setC('licExp',collect(['lic'],LICEXP_T,dateIn));
  // نوع المشروع من نموذج الطلب
+ const ptNear=ptypeNearLabel(['req','feas']);
  let pl=collect(['req'],[PTYPE_L],s=>{const t=ptypeOf(s);return t.length===1?t[0]:null;});if(!pl.length)pl=collect(['feas'],[PTYPE_L],s=>{const t=ptypeOf(s);return t.length===1?t[0]:null;});
- if(pl.length)setC('ptype',pl);
+ if(ptNear)setF('ptype',ptNear.v,ptNear.src);
+ else if(pl.length)setC('ptype',pl);
  else{const c={'بناء':0,'شراء':0,'إسناد حكومي':0};for(const w of walk(READ('req')?['req']:['feas']))ptypeOf(w.line).forEach(t=>c[t]++);
   const found=Object.entries(c).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   if(found.length===1)setF('ptype',found[0][0],READ('req')?'نموذج طلب التمويل':'دراسة الجدوى','مذكور في نص الملف — تحقق منه');
@@ -1409,7 +1449,7 @@ function extract(){
  const fReq=collect(['feas'],REQ_T,numGet(1000),sameNum),fOwn=collect(['feas'],OWN_T,numGet(1000),sameNum);
  const RQ=numV('requested')??(fReq.length===1?fReq[0].v:null),OW=numV('own')??(fOwn.length===1?fOwn[0].v:null);
  let rv=collect(['req'],VALUE_T,numGet(1000),sameNum,notCost);
- let fv=collect(['feas'],VALUE_T,numGet(1000),sameNum,notCost);if(!fv.length)fv=tableTotal('feas');
+ let fv=collect(['feas'],VALUE_T,numGet(1000),sameNum,notCost);if(!fv.length)fv=tableTotal('feas');if(!fv.length)fv=feasLargestTotal(RQ,OW);
  const pr=pickCost(rv,RQ,OW);let pf=pickCost(fv,RQ,OW);
  if(RQ!=null&&OW!=null)pf=mustEqualSum(pf,RQ+OW);
  setC('reqValue',pr.list,pr.note);setC('feasValue',pf.list,pf.note);
