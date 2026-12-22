@@ -177,11 +177,25 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
 .cmpIn{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
 .cmpIn label{display:grid;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink)}
 .cmpIn input{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px;direction:ltr;text-align:right}
+.filesHead{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}
+.filesHead h2{margin:6px 0}
+.entityBox{flex:1 1 340px;max-width:620px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:10px 14px;display:grid;gap:4px}
+.entityBox label{font-size:13px;font-weight:700;color:var(--acc)}
+.entityBox input{width:100%;font-size:20px;font-weight:700;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:48px;color:var(--ink)}
+.entityBox input:disabled{opacity:.7}
+.entitySrc{font-size:12.5px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.entitySrc .btn2{min-height:32px;padding:2px 10px;font-size:12.5px}
 
 </style>
 <section class="sec"><div class="wrap">
   <div class="savebar" id="savebar"><span id="saveInfo">تحليل جديد — لم يُحفظ بعد</span></div>
-  <h2>١. ملفات الجهة المتقدمة</h2>
+  <div class="filesHead"><h2>١. ملفات الجهة المتقدمة</h2>
+   <div class="entityBox"><label for="entityTop">اسم الجهة</label>
+    <input id="entityTop" type="text" placeholder="يُقرأ تلقائياً من دراسة الجدوى أو طلب التمويل أو ملخص القوائم المالية" autocomplete="off">
+    <div class="entitySrc"><span id="entityTopSrc">لم يُقرأ بعد — ارفع الملفات أو اكتبه هنا</span>
+    <button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من الرخصة وطلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>
+   </div>
+  </div>
   <p class="sub">ارفع كل مستند في مربعه (PDF أو Word أو Excel أو نص) فيُقرأ تلقائياً. المربعات المعلَّمة «أساسي» يلزم وجودها للتوصية الخضراء.</p>
   <div class="orderbar"><span>رتّب المربعات كما تريد: اسحبها من مقبض <b>⠿</b> أو استخدم الأسهم → ←. يُحفظ ترتيبك في هذا المتصفح.</span><button type="button" class="btn2" id="resetOrder">إعادة الترتيب الافتراضي</button><span id="orderMsg" class="sr" role="status"></span></div>
   <div class="tiles" id="slots"></div>
@@ -326,12 +340,12 @@ const SLOTS=[
  {id:'req',name:'نموذج طلب التمويل',ess:true,icon:'📝'},
  {id:'board',name:'أسماء مجلس الإدارة',ess:false,icon:'👥'},
  {id:'lease',name:'عقود الإيجار (إن وجدت)',ess:false,multi:true,icon:'🏢'},
- {id:'sup',name:'مستندات داعمة: صك، رخصة بناء، عقد حكومي (اختياري)',ess:false,multi:true,icon:'📎'}
+ {id:'sup',name:'مستندات داعمة: كل أوراق المشروع (صك، رخصة بناء، عقد إيجار الأرض، عقد حكومي)',ess:false,multi:true,icon:'📎'}
 ];
 const SLOTNAME=Object.fromEntries(SLOTS.map(s=>[s.id,s.name]));
 const U='غير محدد';
 const FIELDS=[
- {g:'بيانات الجهة',id:'entity',l:'اسم الجهة',t:'text'},
+ {g:'بيانات الجهة',id:'entity',l:'اسم الجهة',t:'text',hide:true}, /* يظهر فقط في المربع أعلى بجانب «ملفات الجهة المتقدمة» */
  {g:'بيانات الجهة',id:'kind',l:'نوع الجهة',t:'sel',o:[U,'جمعية أهلية','مؤسسة أهلية','وقف','شركة غير ربحية']},
  {g:'بيانات الجهة',id:'reqDate',l:'تاريخ الطلب',t:'date'},
  {g:'بيانات الجهة',id:'licNo',l:'رقم الترخيص / السجل',t:'text'},
@@ -359,6 +373,8 @@ const FIELDS=[
  {g:'شروط نوع المشروع',id:'leased',l:'هل المبنى مؤجر؟',t:'sel',o:[U,'مؤجر بالكامل','مؤجر جزئياً','غير مؤجر'],only:['شراء']},
  {g:'شروط نوع المشروع',id:'leaseRent',l:'إجمالي الأجرة السنوية في عقود الإيجار (ريال)',t:'num',only:['شراء','بناء']},
  {g:'شروط نوع المشروع',id:'govc',l:'العقد الحكومي',t:'sel',o:[U,'عقد مع جهة حكومية','عقد من الباطن','لا يوجد'],only:['إسناد حكومي']},
+ {g:'شروط نوع المشروع',id:'permitInfo',l:'بيانات رخصة البناء (الرقم / التواريخ)',t:'text',opt:true},
+ {g:'شروط نوع المشروع',id:'condText',l:'شروط المشروع من المستندات الداعمة',t:'area',rows:6,opt:true},
  {g:'مجلس الإدارة',id:'board',l:'أسماء أعضاء مجلس الإدارة (اسم في كل سطر)',t:'area',rows:6},
  {g:'توافق دراسة الجدوى مع طلب التمويل',id:'reqValue',l:'تكلفة المشروع الإجمالية في نموذج طلب التمويل (ريال)',t:'num'},
  {g:'توافق دراسة الجدوى مع طلب التمويل',id:'feasValue',l:'تكلفة المشروع الإجمالية في دراسة الجدوى (ريال)',t:'num'}
@@ -393,7 +409,7 @@ function slotTile(s){return `<div class="tile ${files[s.id].length?'has':''} ${s
   ${INS_SLOTS.includes(s.id)?`<div class="ins" id="ins_${s.id}" aria-live="polite"></div>`:''}
  </div>`;}
 function matchTile(){return `<div class="tile has mtile" data-s="match">${mover('match')}
-  <div class="thead"><h3>⚖️ تطابق المشروع</h3><span class="tag">مقارنة تكلفة المشروع الإجمالية في دراسة الجدوى مع نموذج طلب التمويل — تُحسب تلقائياً</span></div>
+  <div class="thead"><h3>⚖️ تطابق المشروع</h3><span class="tag">مبلغ التمويل + مساهمة الجمعية مقابل تكلفة المشروع في دراسة الجدوى — تُحسب تلقائياً</span></div>
   <div class="cmp" id="cmpBox"><div id="cmpOut" aria-live="polite"></div></div>
   <details class="cmpEdit"><summary>تعديل القيمتين يدوياً (عند الحاجة فقط)</summary><div class="cmpIn"><label>تكلفة المشروع الإجمالية في دراسة الجدوى (ريال)<input id="c_feasValue" data-cf="feasValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label>
    <label>تكلفة المشروع الإجمالية في نموذج طلب التمويل (ريال)<input id="c_reqValue" data-cf="reqValue" class="num" inputmode="decimal" placeholder="أدخلها يدوياً"></label></div></details>
@@ -498,7 +514,7 @@ const revLine=l=>Array.from(l).reverse().join('').replace(/[0-9٠-٩][0-9٠-٩.,
 const UNI_CHARS={'\u06CC':'ي','\u06D2':'ي','\u06D0':'ي','\u06CD':'ي','\u06A9':'ك','\u06AA':'ك','\u06AB':'ك','\u06AC':'ك','\u06AD':'ك','\u06AE':'ك','\u06AF':'ك','\u06B0':'ك','\u06B1':'ك','\u06B2':'ك','\u06B3':'ك','\u06B4':'ك','\u06BE':'ه','\u06C1':'ه','\u06C3':'ه','\u06C0':'ه','\u06C2':'ه','\u067E':'ب','\u0686':'ج','\u0698':'ز','\u06A4':'ف','\u06B5':'ل','\u06B6':'ل','\u06B7':'ل','\u06B8':'ل','\u06B9':'ن','\u06BA':'ن','\u06BB':'ن','\u06BC':'ن','\u06BD':'ن'};
 const uniFix=t=>String(t||'').replace(/[\u067E\u0686\u0698\u06A4\u06A9-\u06BD\u06BE\u06C0-\u06C3\u06CC\u06CD\u06D0\u06D2]/g,c=>UNI_CHARS[c]||c);
 /* قوسان معكوسان في قراءة PDF: «)عازم(» تُعرض «(عازم)» */
-const fixParens=t=>String(t||'').replace(/\)\s*([\u0621-\u064A][\u0621-\u064A ]*?)\s*\(/g,'($1)');
+const fixParens=t=>String(t||'').replace(/\)\s*([\u0621-\u064A][\u0621-\u064A ]*?)\s*\(/g,'($1)').replace(/([\u0621-\u064A])\(/g,'$1 (');
 const norm=t=>uniFix(String(t||'').normalize('NFKC')).replace(/\u0640/g,'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[ \t\u00a0]+/g,' ').trim();
 const HAS_AR=/[\u0600-\u06FF]/;
 function mkLine(cells){
@@ -689,11 +705,11 @@ const testN=(re,line)=>reN(re).test(norm1(line));
 const DATE_RE=/(\d{1,4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,4})/;
 const MONTHS={'محرم':[1,'h'],'صفر':[2,'h'],'ربيع الأول':[3,'h'],'ربيع الاول':[3,'h'],'ربيع الآخر':[4,'h'],'ربيع الثاني':[4,'h'],'ربيع الاخر':[4,'h'],'جمادى الأولى':[5,'h'],'جمادى الاولى':[5,'h'],'جمادى الآخرة':[6,'h'],'جمادى الثانية':[6,'h'],'جمادى الاخرة':[6,'h'],'رجب':[7,'h'],'شعبان':[8,'h'],'رمضان':[9,'h'],'شوال':[10,'h'],'ذو القعدة':[11,'h'],'ذي القعدة':[11,'h'],'ذو الحجة':[12,'h'],'ذي الحجة':[12,'h'],'يناير':[1,'g'],'فبراير':[2,'g'],'مارس':[3,'g'],'أبريل':[4,'g'],'ابريل':[4,'g'],'مايو':[5,'g'],'يونيو':[6,'g'],'يوليو':[7,'g'],'أغسطس':[8,'g'],'اغسطس':[8,'g'],'سبتمبر':[9,'g'],'أكتوبر':[10,'g'],'اكتوبر':[10,'g'],'نوفمبر':[11,'g'],'ديسمبر':[12,'g']};
 const MON_RE=new RegExp('(\\d{1,2})\\s*('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).join('|')+')\\s*(\\d{4})');
-/* أرقام النقاط الآلافية: 4.600.000 تعني 4,600,000 لا تاريخاً ولا 4.6 — عبارات التكلفة المتنوعة وأرقام النقاط الآلافية (ونام) */
+/* شروط الداعمة والديون والدخل من القوائم واسم الجهة أعلى (2026-12-22) — أرقام النقاط الآلافية: 4.600.000 تعني 4,600,000 لا تاريخاً ولا 4.6 — عبارات التكلفة المتنوعة وأرقام النقاط الآلافية (ونام) */
 const dotThousands=s=>String(s).replace(/\b(\d{1,3})((?:\.\d{3})+)\b/g,(m,a,b)=>a+b.replace(/\./g,','));
 function numsIn(s,min=1000){
  s=dotThousands(lat(s)).replace(new RegExp(DATE_RE.source,'g'),' ').replace(new RegExp(MON_RE.source,'g'),' ');
- s=s.replace(/(\d) (\d{3})(?![\d])/g,'$1,$2').replace(/(\d) (\d{3})(?![\d])/g,'$1,$2');
+ s=s.replace(/(?<![\d,،])(\d{1,3}) (\d{3})(?![\d,،])/g,'$1,$2').replace(/(?<![\d,،])(\d{1,3}) (\d{3})(?![\d,،])/g,'$1,$2');
  const out=[];const re=/\(?(\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}(?![\d])|\d{1,3}(?:[,،]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\)?\s*(%|٪|في\s*المئة|بالمئة)?\s*(?:ريال\s*)?(مليار|مليون|ملايين|ألف|الف|آلاف|الاف|million|m\b|thousand|k\b)?/gi;let m;
  while((m=re.exec(s))){if(m[2])continue;let raw=m[1];if(/^\d{1,3}(?:[,،]\d{3})*[,،]\d{1,2}$/.test(raw))raw=raw.split(/[,،]/).reverse().join(',');let v=parseFloat(raw.replace(/[,،]/g,''));const u=(m[3]||'').toLowerCase();
   if(u==='مليار')v*=1e9;else if(/^(مليون|ملايين|million|m)$/.test(u))v*=1e6;else if(u)v*=1e3;
@@ -828,13 +844,13 @@ function entityNameIn(s){
 function entityFromReq(){
  const cands=[];
  for(const w of walk(['req'])){
-  if(w.p>2)continue; /* أعلى النموذج: الصفحات الأولى فقط */
+  /* كل صفحات النموذج: الاسم قد يظهر في صفحة لاحقة أو جدول التوقيع، والأولوية للأعلى بالدرجة */
   const nl=norm1(w.line);const g=reN(ENTITY_LBL,true);let m;
   while((m=g.exec(nl))){
    /* «اسم الجهة الممولة/المانحة» ليست الجهة المتقدمة */
    if(/^\s*(?:ال)?(?:مموله|مانحه|داعمه)/.test(nl.slice(m.index+m[0].length)))continue;
    const lc=cellAt(w.L,m.index),li=w.L.cells.indexOf(lc);
-   const add=(frag,tier,score)=>{const n=entityNameIn(frag);if(n)cands.push({v:n,src:srcOf(w),tier,score:score+Math.min(n.length,60)*0.6-w.p*20-w.i*0.01});};
+   const add=(frag,tier,score)=>{const n=entityNameIn(frag);if(n)cands.push({v:n,src:srcOf(w),tier,score:score+Math.min(n.length,60)*0.6-Math.min(w.p,8)*9-w.i*0.01});};
    /* القيمة في خلية العنوان نفسها، بعده أو قبله (ترتيب الخلايا قد ينعكس) */
    add(w.line.slice(m.index+m[0].length,lc.b),2,100);
    add(w.line.slice(lc.a,m.index),2,95);
@@ -868,7 +884,7 @@ const entHeadingBad=v=>/(?:^|\s)(?:بيانات|ثانيا|اولا|تعريف)(
 /* طبقة ثانية وثالثة لاسم الجهة: مسح عبارات «جمعية/مؤسسة/وقف + كلمات» في نص نموذج الطلب كله
    (لا يعتمد على مجاورة العنوان، لأن ترتيب الخلايا/الأسطر في PDF الحقيقي قد يفصل العنوان عن القيمة) */
 const ENT_START=new Set(['جمعيه','الجمعيه','موسسه','الموسسه','وقف','الوقف']);
-const ENT_STOP=new Set(['تاريخ','التاسيس','تاسيس','موقع','منطقه','نسبه','الحوكمه','حوكمه','هل','سبق','المشروع','مشروع','مبلغ','نوع','طبيعه','اقامه','الاقامه','اسماء','مجلس','التوقيع','توقيع','الاسم','اسم','المنصب','منصب','رقم','العنوان','عنوان','الجوال','البريد','مساهمه','التمويل','تمويل','قيمه','اجمالي','الاجمالي','الاستثماريه','استثماريه','ريال','سنوات','مده','مشغل','المشغل','شركه','الشركه','جمعيه','الجمعيه','موسسه','الموسسه','وقف','الوقف','الجهه','جهه','المنظمه','منظمه','اولا','ثانيا','ثالثا','رابعا','بيانات','تعريف','المتوفر','المتوافر','لدى','الحوكمه','سبق','تمويل','طلب','الطلب','تقديم','الانجاز','انجاز','المقيم','العقاري','ملخص','تعريفي','مساحتها','تضم','وحده','تاجيريه','مواجره','بايجار','سنوي','الدخل','دخل','سكنيه','عماره','جاهزه','جديده','ارض','ملحق','شراء','بناء','سعر','التكلفه','تكلفه','بهدف','بناء','مصدر','ثابت','للجمعيه','برامج']);
+const ENT_STOP=new Set(['تاريخ','التاسيس','تاسيس','موقع','منطقه','نسبه','الحوكمه','حوكمه','هل','سبق','المشروع','مشروع','مبلغ','نوع','طبيعه','اقامه','الاقامه','اسماء','مجلس','التوقيع','توقيع','الاسم','اسم','المنصب','منصب','رقم','العنوان','عنوان','الجوال','البريد','مساهمه','التمويل','تمويل','قيمه','اجمالي','الاجمالي','الاستثماريه','استثماريه','ريال','سنوات','مده','مشغل','المشغل','شركه','الشركه','جمعيه','الجمعيه','موسسه','الموسسه','وقف','الوقف','الجهه','جهه','المنظمه','منظمه','اولا','ثانيا','ثالثا','رابعا','بيانات','تعريف','المتوفر','المتوافر','لدى','الحوكمه','سبق','تمويل','طلب','الطلب','تقديم','الانجاز','انجاز','المقيم','العقاري','ملخص','تعريفي','مساحتها','تضم','وحده','تاجيريه','مواجره','بايجار','سنوي','الدخل','دخل','سكنيه','عماره','جاهزه','جديده','ارض','ملحق','شراء','بناء','سعر','التكلفه','تكلفه','بهدف','بناء','مصدر','ثابت','للجمعيه','برامج','الماليه','القوائم','قوائم','الدراسه','دراسه','الجدوى','جدوى','النموذج','نموذج','الملخص','ملخص','المستندات','مستندات']);
 const ENT_PREP=new Set(['على','في','من','الى','عن','لدى','عند','بين','خلال','بعد','قبل','ان','بان','حيث','وهي','وهو','ذات','ذو']);
 const ENT_VERB=new Set(['تقدمت','تتقدم','تقدم','ترغب','تطلب','تعمل','تهدف','تسعى','قامت','اعلنت','تعتمد','اعتمادها','اعتماد','تاسست','انشئت','المشهره','المسجله','مسجله','تفيد','تود','يرغب','يطلب','تم','يتم','كان','كانت','اصبحت','حققت','نفذت','تقوم','تشرف','تدير','تمتلك','تملك']);
 function reqTokens(){
@@ -884,9 +900,9 @@ function reqTokens(){
   filesOut.push(toks);}
  return filesOut;
 }
-function entityPhraseScan(maxPage,assocOnly){
+function entityPhraseScan(maxPage,assocOnly,sid='req',weight=0){
  const cands=[];
- for(const toks of reqTokens()){
+ for(const toks of slotTokens(sid)){
   const labelAt=[];
   for(let i=0;i<toks.length-1;i++){
    if((toks[i].n==='اسم'&&['الجمعيه','الجهه','المنظمه','جمعيه','جهه'].includes(toks[i+1].n))||
@@ -895,9 +911,11 @@ function entityPhraseScan(maxPage,assocOnly){
   const labelBonus=idx=>{let b=0;for(const li of labelAt){const d=Math.abs(idx-li);
     if(d<=12)b=Math.max(b,90-d*3);else if(d<=40)b=Math.max(b,55-d);else if(d<=120)b=Math.max(b,20);}return b;};
   const isNum=t=>/\d/.test(t.raw);
-  const contentOk=t=>/[\u0621-\u064A]{2,}/.test(t.n)&&!ENT_STOP.has(t.n)&&!ENT_PREP.has(t.n)&&!ENT_VERB.has(t.n)&&!isNum(t);
+  const contentOk=(t,second)=>/[\u0621-\u064A]{2,}/.test(t.n)&&(!ENT_STOP.has(t.n)||(second&&(t.n==='الوقف'||t.n==='وقف')))&&!ENT_PREP.has(t.n)&&!ENT_VERB.has(t.n)&&!isNum(t);
   const pushCand=(words,startTok,rev)=>{
-   if(words.length<3)return;
+   if(words.length<2)return;
+   if(words.length===2&&labelBonus(startTok.seq)<55&&!/^[\(«"']/.test(words[1].raw))return;
+   if(['اهليه','الاهليه','خيريه'].includes(words[1].n)&&words.length<4)return;
    const name=fixParens(uniFix(words.map(t=>t.raw).join(' '))).replace(/\s+/g,' ').trim();
    const nn=norm1(name);
    if(/اداره\s*(?:ال)?املاك|مشغل/.test(nn))return;
@@ -907,7 +925,7 @@ function entityPhraseScan(maxPage,assocOnly){
    let score=(startTok.p===0?100:startTok.p===1?70:startTok.p===2?50:20)
      +labelBonus(startTok.seq)+Math.min(words.length,8)*5+(rev?-8:0)
      +(/\(/.test(name)?6:0)-(/^(?:ال)?جمعيه/.test(nn)&&nn.startsWith('الجمعيه')?4:0);
-   cands.push({v:name,src:`نموذج طلب التمويل — ص ${startTok.p+1}`,score,p:startTok.p});
+   cands.push({v:name,src:`${SLOTNAME[sid]} — ${startTok.f.name}${startTok.f.kind==='pdf'?` · ص ${startTok.p+1}`:''}`,score:score+weight,p:startTok.p});
   };
   for(let i=0;i<toks.length;i++){
    const t=toks[i];if(t.p>maxPage)continue;
@@ -923,38 +941,38 @@ function entityPhraseScan(maxPage,assocOnly){
    const fwd=[t];let bad=false;
    for(let j=i+1;j<toks.length&&fwd.length<9;j++){
     const u=toks[j];
-    if(/^\(.+\)$/.test(u.raw)){if(fwd.length>=3)fwd.push(u);break;}
-    if(isNum(u)||ENT_STOP.has(u.n)||ENT_PREP.has(u.n)||ENT_VERB.has(u.n))break;
-    if(!contentOk(u))break;
+    if(/^(?:\(.+\)|«.+»|".+"|'.+')$/.test(u.raw)){if(fwd.length>=2)fwd.push(u);break;}
+    if(isNum(u)||(ENT_STOP.has(u.n)&&!(fwd.length===1&&(u.n==='الوقف'||u.n==='وقف')))||ENT_PREP.has(u.n)||ENT_VERB.has(u.n))break;
+    if(!contentOk(u,fwd.length===1))break;
     fwd.push(u);
    }
-   if(fwd.length>=3&&!(fwd[1]&&(ENT_PREP.has(fwd[1].n)||ENT_VERB.has(fwd[1].n))))pushCand(fwd,t,false);
+   if(fwd.length>=2&&!(fwd[1]&&(ENT_PREP.has(fwd[1].n)||ENT_VERB.has(fwd[1].n))))pushCand(fwd,t,false);
    /* جمع فضفاض: تجاوز حتى عنوانين/كلمتي توقف بين «جمعية» وأول كلمة اسم،
       وتجاوز خانة متداخلة مثل «تاريخ التأسيس 5/5/2016» وسط الاسم */
-   if(assocOnly){
+   {
     const DATE_LBL=new Set(['تاريخ','التاسيس','تاسيس','رقم','الترخيص','السجل','ترخيص','سجل']);
     const loose=[t];let preSkip=0,midSkip=0;
     for(let j=i+1;j<toks.length&&loose.length<9;j++){
      const u=toks[j];
-     if(/^\(.+\)$/.test(u.raw)){if(loose.length>=3)loose.push(u);break;}
-     if(contentOk(u)){loose.push(u);continue;}
+     if(/^(?:\(.+\)|«.+»|".+"|'.+')$/.test(u.raw)){if(loose.length>=2)loose.push(u);break;}
+     if(contentOk(u,loose.length===1)){loose.push(u);continue;}
      if(loose.length===1&&preSkip<2&&(ENT_STOP.has(u.n)||isNum(u))&&!ENT_PREP.has(u.n)&&!ENT_VERB.has(u.n)){preSkip++;continue;}
      if(loose.length>=2&&midSkip<4&&(DATE_LBL.has(u.n)||isNum(u))){midSkip++;continue;}
      break;
     }
-    if(loose.length>=3&&loose.length>fwd.length)pushCand(loose,t,false);
+    if(loose.length>=2&&loose.length>fwd.length)pushCand(loose,t,false);
     /* ومعكوساً بنفس التجاوز */
     if(i>=2){
      const looseB=[t];let preB=0,midB=0;
      for(let j=i-1;j>=0&&looseB.length<9;j--){
       const u=toks[j];
-      if(/^\(.+\)$/.test(u.raw)){if(looseB.length>=3)looseB.push(u);break;}
-      if(contentOk(u)){looseB.push(u);continue;}
+      if(/^(?:\(.+\)|«.+»|".+"|'.+')$/.test(u.raw)){if(looseB.length>=2)looseB.push(u);break;}
+      if(contentOk(u,looseB.length===1)){looseB.push(u);continue;}
       if(looseB.length===1&&preB<2&&(ENT_STOP.has(u.n)||isNum(u))&&!ENT_PREP.has(u.n)&&!ENT_VERB.has(u.n)){preB++;continue;}
       if(looseB.length>=2&&midB<4&&(DATE_LBL.has(u.n)||isNum(u))){midB++;continue;}
       break;
      }
-     if(looseB.length>=3)pushCand(looseB,toks[i-looseB.length+1],true);
+     if(looseB.length>=2)pushCand(looseB,toks[i-looseB.length+1],true);
     }
    }
    /* اتجاه معكوس: (عازم) بعسير للكبار الحركية الإعاقة جمعية */
@@ -962,12 +980,12 @@ function entityPhraseScan(maxPage,assocOnly){
     const back=[t];let ok=true;
     for(let j=i-1;j>=0&&back.length<9;j--){
      const u=toks[j];
-     if(/^\(.+\)$/.test(u.raw)){if(back.length>=3)back.push(u);break;}
-     if(isNum(u)||ENT_STOP.has(u.n)||ENT_PREP.has(u.n)||ENT_VERB.has(u.n))break;
-     if(!contentOk(u))break;
+     if(/^(?:\(.+\)|«.+»|".+"|'.+')$/.test(u.raw)){if(back.length>=2)back.push(u);break;}
+     if(isNum(u)||(ENT_STOP.has(u.n)&&!(back.length===1&&(u.n==='الوقف'||u.n==='وقف')))||ENT_PREP.has(u.n)||ENT_VERB.has(u.n))break;
+     if(!contentOk(u,back.length===1))break;
      back.push(u);
     }
-    if(back.length>=3){
+    if(back.length>=2){
      const before=toks[i-back.length+1-1];
      if(!(before&&['مساهمه','على','اسم'].includes(before.n)))
       pushCand(back,toks[i-back.length+1],true); /* الجمع للخلف يعطي الاسم بترتيبه الصحيح */
@@ -976,8 +994,25 @@ function entityPhraseScan(maxPage,assocOnly){
   }
  }
  if(!cands.length)return null;
+ const byName=new Map(),freq=new Map();
+ for(const c of cands){const k=norm1(c.v);freq.set(k,(freq.get(k)||0)+1);
+  if(!byName.has(k)||c.score>byName.get(k).score)byName.set(k,c);}
+ const all=[...byName.values()].map(c=>({...c,score:c.score+Math.min(freq.get(norm1(c.v))-1,6)*12}))
+  .sort((a,b)=>b.score-a.score||b.v.length-a.v.length);
+ all[0].all=all;
+ return all[0];
+}
+/* اسم الجهة في دراسة الجدوى وملخص القوائم المالية أيضاً (مع النموذج والرخصة النظيفة)، ثم ترويسة الداعمة */
+function entityFallback(){
+ const pool=[];
+ for(const [sid,w] of [['feas',-10],['fin',-20],['sup',-45],['board',-65]]){
+  const r=entityPhraseScan(999,false,sid,w);
+  if(r&&r.all)pool.push(...r.all.slice(0,4));
+ }
+ if(!pool.length)return null;
  const byName=new Map();
- for(const c of cands){const k=norm1(c.v);if(!byName.has(k)||c.score>byName.get(k).score)byName.set(k,c);}
+ for(const c of pool){const k=norm1(c.v);const old=byName.get(k);
+  if(old)old.score+=18;else byName.set(k,{...c});}
  return [...byName.values()].sort((a,b)=>b.score-a.score||b.v.length-a.v.length)[0];
 }
 function entityBest(){
@@ -985,11 +1020,11 @@ function entityBest(){
  let label=entityFromReq();
  if(label&&(entHeadingBad(label.v)||(assoc&&!/^(?:ال)?جمعيه(?:\s|$)/.test(norm1(label.v)))))label=null;
  if(label&&assoc)label={...label,v:label.v.replace(/^الجمعية(?=\s)/,'جمعية')};
- const phrase=entityPhraseScan(2,assoc);
+ const phrase=entityPhraseScan(999,assoc);
  if(phrase&&(!label||phrase.score>=120||phrase.v.length>label.v.length))return phrase;
  if(label)return label;
  if(phrase)return phrase;
- return entityPhraseScan(999,assoc);
+ return phrase;
 }
 /* ---------- اسم الجهة ونوعها من الرخصة نفسها (المصدر الأول) ----------
    شهادة الترخيص: «اسم المنظمة | جمعية الإعاقة الحركية للكبار» و«نوع المنظمة | جمعية أهلية»،
@@ -1006,8 +1041,16 @@ function slotTokens(sid){
    const parts=(L.cells&&L.cells.length)?L.cells.map(c=>c.s):[L.text];
    for(const part of parts)for(const raw0 of String(part||'').split(/\s+/)){
     const raw=raw0.replace(/^[|：:،,؛;]+|[|：:،,؛;]+$/g,'');if(!raw)continue;
-    const n=norm1(raw).replace(/[():：،,.|؛;«»"']/g,'').replace(/\s+/g,'');
-    if(n)toks.push({raw,n,ln:n.toLowerCase(),p,i,seq:toks.length,f});
+    const n=norm1(raw).replace(/[():：،,.|؛;«»"']/g,'').replace(/\s+/g,'')
+     .replace(/جمهيه/g,'جمعيه').replace(/جمعبه/g,'جمعيه').replace(/مؤسسه/g,'موسسه').replace(/موءسسه/g,'موسسه');
+    if(!n)continue;
+    /* اسم ملتصق بلا مسافة في الاستخراج: «جمعيةالتنمية» تُفصل كلمتين */
+    const att=raw.match(/^(الجمعية|جمعية|المؤسسة|مؤسسة|الجمعيه|جمعيه|الموسسه|موسسه)([\u0621-\u064A]{3,})$/);
+    if(att&&!/^(?:ته|ها|هم|نا)$/.test(att[2])){
+     toks.push({raw:att[1],n:norm1(att[1]).replace(/ة/g,'ه'),ln:'',p,i,seq:toks.length,f});
+     const n2=norm1(att[2]).replace(/ة/g,'ه');
+     toks.push({raw:att[2],n:n2,ln:n2.toLowerCase(),p,i,seq:toks.length,f});
+    }else toks.push({raw,n,ln:n.toLowerCase(),p,i,seq:toks.length,f});
    }});});
   out.push(toks);}
  return out;
@@ -1033,7 +1076,7 @@ function entityFromLicence(){
    const words=[toks[i]];let labelSkip=0,latinSkip=0,garble=false,prevSkipHead=null;
    for(let j=i+dir;j>=0&&j<toks.length&&words.length<9;j+=dir){
     const u=toks[j];
-    if(/^\(.+\)$/.test(u.raw)){if(words.length>=2)words.push(u);break;}
+    if(/^(?:\(.+\)|«.+»|".+"|'.+')$/.test(u.raw)){if(words.length>=2)words.push(u);break;}
     if(/^[A-Za-z][A-Za-z&.'-]*$/.test(u.raw)){ /* إنجليزية متداخلة تُتخطى، وحرف لاتيني مفرد = قراءة مشوّهة */
      if(u.raw.length===1){if(words.length<3)garble=true;break;}
      if(++latinSkip>10)break;continue;}
@@ -1197,6 +1240,84 @@ function finPick(re,min=1,signed=false){
    else{const r=valueNear(w,m,s=>{const n=getN(s);return n.length?n[0]:null;});if(r)v=r.v;}}
   if(v!=null)out.push({v,src:srcOf(w),note,w,m,yr,cellText});}
  return out;
+}
+/* صفوف ملخص القوائم المالية بأعمدة السنوات: كل رقم يُنسب لعمود سنته (أحدث عام ثم الذي قبله) */
+function finYearHeaders(w){
+ for(let k=w.i-1;k>=0&&k>=w.i-40;k--){const seen=new Map();
+  for(const c of w.ls[k].cells){
+   const re=/(20[1-3]\d|14[3-5]\d)\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{1,2}|\d{1,2}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*(20[1-3]\d|14[3-5]\d)|\b(20[1-3]\d|14[3-5]\d)\b/g;let m;
+   while((m=re.exec(lat(c.s)))){const y=+(m[1]||m[2]||m[3]);
+    if(!((y>=2015&&y<=2030)||(y>=1435&&y<=1450)))continue;
+    const frac=c.s.length?(m.index+m[0].length/2)/c.s.length:.5;
+    if(!seen.has(y))seen.set(y,{y,x:(c.x0||0)+((c.x1||0)-(c.x0||0))*frac});}}
+  const ys=[...seen.values()];
+  if(ys.length>=2)return ys;
+  if(ys.length&&k<w.i-3)return ys;}
+ return [];
+}
+function finRows(re,min=0){
+ const out=[],seen=new Set();
+ for(const w of walk(['fin'])){const m=matchN(w.line,re);if(!m)continue;
+  const lc=cellAt(w.L,m.index);
+  const vals=[];
+  for(const c of w.L.cells){if(c===lc)continue;
+   signedNumsIn(c.s,0).forEach(v=>vals.push({v,x:((c.x0||0)+(c.x1||0))/2,cellText:c.s}));}
+  if(!vals.length){const ns=signedNumsIn(w.line.slice(m.index+m[0].length),0);
+   ns.forEach(v=>vals.push({v,x:0,cellText:''}));}
+  const kept=vals.filter(o=>Math.abs(o.v)>=min||o.v===0);
+  if(!kept.length)continue;
+  const headers=finYearHeaders(w),byYr=new Map();
+  if(headers.length>=2&&kept.length===headers.length){
+   const vs=kept.slice().sort((a,b)=>a.x-b.x),hs=headers.slice().sort((a,b)=>a.x-b.x);
+   vs.forEach((o,i)=>byYr.set(hs[i].y,o.v));
+  }else if(headers.length){
+   for(const o of kept){const h=headers.slice().sort((a,b)=>Math.abs(a.x-o.x)-Math.abs(b.x-o.x))[0];
+    if(!byYr.has(h.y))byYr.set(h.y,o.v);}
+   if(headers.length===1&&kept.length>1&&byYr.size===1){
+    const rest=kept.filter(o=>o.v!==byYr.get(headers[0].y));
+    if(rest.length)byYr.set(headers[0].y-1,rest[0].v);}
+  }else kept.slice().sort((a,b)=>a.x-b.x).forEach((o,i)=>byYr.set('u'+i,o.v));
+  const yrs=[...byYr.keys()].filter(y=>typeof y==='number').sort((a,b)=>b-a);
+  const latestYr=yrs[0]??null,prevYr=yrs[1]??null;
+  const latest=latestYr!=null?byYr.get(latestYr):kept.slice().sort((a,b)=>a.x-b.x)[0].v;
+  const prev=prevYr!=null?byYr.get(prevYr):(kept.length>1?kept.slice().sort((a,b)=>a.x-b.x)[1].v:null);
+  const label=norm1(lc.s||w.line).replace(/[\d,،.\/:\-()]/g,' ').replace(/\s+/g,' ').trim();
+  const key=label+'|'+latest;
+  if(seen.has(key))continue;seen.add(key);
+  out.push({v:latest,prev,yr:latestYr,prevYr,label,line:w.line,src:srcOf(w)});
+ }
+ return out;
+}
+/* دخل سنوي آخر من ملخص القوائم المالية آخر سنتين: عوائد استثمارات/إيجارات/أوقاف/إيرادات أخرى
+   (لا التبرعات والهبات والمنح، ولا إجمالي الإيرادات العام) */
+function finOtherIncome(){
+ const cats=[
+  ['total',/اجمالي\s*(?:ال)?(?:ايرادات|عوائد|دخل)\s*(?:ال)?(?:استثماريه|استثمارية|الاستثمار)|(?:ال)?ايرادات\s*(?:ال)?استثماريه\s*(?:ال)?اجماليه/,'إجمالي الإيرادات الاستثمارية'],
+  ['inv',/عوائد\s*(?:ال)?استثمارات|عائد\s*(?:ال)?استثمارات|ارباح\s*(?:ال)?استثمارات|ايرادات\s*(?:ال)?استثمارات|دخل\s*(?:ال)?استثماري|ايرادات\s*(?:ال)?استثماريه|عوائد\s*(?:ال)?محافظ|ارباح\s*(?:ال)?محافظ/,'عوائد الاستثمارات'],
+  ['rent',/ايرادات\s*(?:ال)?(?:ايجارات|تاجير|ايجار)|دخل\s*(?:ال)?ايجاري|ايرادات\s*(?:ال)?عقاريه|عوائد\s*(?:ال)?عقارات/,'إيرادات الإيجارات'],
+  ['waqf',/ايرادات\s*(?:ال)?اوقاف|عوائد\s*(?:ال)?اوقاف|ريع\s*(?:ال)?اوقاف|دخل\s*(?:ال)?اوقاف/,'إيرادات الأوقاف'],
+  ['other',/ايرادات\s*(?:ال)?اخرى|دخل\s*(?:ال)?اخر|ايرادات\s*(?:ال)?متنوعه/,'إيرادات أخرى']];
+ const parts=[];let totalRow=null;
+ for(const [cat,re,name] of cats){
+  const rows=finRows(re,1000).filter(r=>r.v>0&&!/تبرعات|هبات|منح|زكاه/.test(norm1(r.line)));
+  if(!rows.length)continue;
+  rows.sort((a,b)=>(b.yr||0)-(a.yr||0)||b.v-a.v);
+  const r=rows[0];
+  if(cat==='total'){totalRow={...r,cat,name};continue;}
+  if(!parts.some(x=>x.cat===cat))parts.push({...r,cat,name});
+ }
+ if(totalRow&&(!parts.length||totalRow.v>=parts.reduce((a,x)=>a+x.v,0)*0.8))
+  return {v:totalRow.v,prev:totalRow.prev,yr:totalRow.yr,prevYr:totalRow.prevYr,
+   src:totalRow.src,cats:['total'],note:`${totalRow.name} ${fmt(totalRow.v)}${totalRow.yr?' لعام '+totalRow.yr:''}`};
+ if(!parts.length)return null;
+ const yr=Math.max(...parts.map(x=>x.yr||0))||null;
+ const prevParts=parts.filter(x=>x.prev!=null&&x.prev>0);
+ return {v:parts.reduce((a,x)=>a+x.v,0),
+  prev:prevParts.length?prevParts.reduce((a,x)=>a+x.prev,0):null,
+  yr,prevYr:parts.find(x=>x.prevYr)?.prevYr||null,
+  src:parts.map(x=>x.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + '),
+  cats:parts.map(x=>x.cat),
+  note:parts.map(x=>`${x.name} ${fmt(x.v)}${x.yr?' لعام '+x.yr:''}`).join(' + ')};
 }
 /* مجموعا عامين من ملخص القوائم المالية: كل رقم يُنسب لعمود سنته حسب موضعه تحت عنوان السنة، أياً كان ترتيب الأعمدة */
 function finTotals(){
@@ -1374,8 +1495,14 @@ function extract(){
     تحت «اسم الجمعية/الجهة» — لا من المستندات الداعمة، وبلا قائمة قيم محتملة */
  const licEnt=entityFromLicence();
  const formEnt=entityBest();
- /* اسم الرخصة النظيف أولاً، إلا إذا كان اسم النموذج امتداداً له بلقب مقتبس في سطر ملتف («ونام») فهو الأكمل */
- const ent=(licEnt&&formEnt&&norm1(formEnt.v).startsWith(norm1(licEnt.v))&&formEnt.v.length>licEnt.v.length)?formEnt:(licEnt||formEnt);
+ const fallEnt=(!licEnt&&!formEnt)?entityFallback():null;
+ /* اسم الرخصة النظيف أولاً، إلا إذا كان اسم النموذج امتداداً له بلقب مقتبس في سطر ملتف («ونام») فهو الأكمل؛
+    فإن غاب من الرخصة والنموذج فمن غلاف الدراسة/ترويسة الداعمة — أبداً شركة إدارة أملاك أو مشغّلة، وبلا قائمة محتملة */
+ let ent=(licEnt&&formEnt&&norm1(formEnt.v).startsWith(norm1(licEnt.v))&&formEnt.v.length>licEnt.v.length)?formEnt:(licEnt||formEnt||fallEnt);
+ if(ent&&!fallEnt&&(licEnt||formEnt)){
+  const ext=entityFallback();
+  if(ext&&norm1(ext.v).startsWith(norm1(ent.v))&&ext.v.length>ent.v.length)ent=ext;
+ }
  if(ent)setF('entity',ent.v,ent.src);else setF('entity',null,null,'لم يُعثر عليه');
  // نوع الجهة من الرخصة نفسها أولاً («نوع المنظمة»)، ثم استنتاج/احتياطيات النموذج
  const licKind=kindFromLicence();
@@ -1520,8 +1647,25 @@ function extract(){
    const pick=tot!=null?c.find(x=>x.v===tot):c[0];return{v:pick.v,src:pick.src};}
   return null;};
  const oi=otherIncomeFrom();
- if(oi&&oi.v>=1000)setF('otherIncome',oi.v,oi.src,'يسند دخل المشروع في التغطية أمام القسط');
- else setF('otherIncome',null,null,READ('sup')?'لم يُعثر على عائد سنوي في المستندات الداعمة — أدخله يدوياً إن وجد':'يُؤخذ من المستندات الداعمة (عوائد الاستثمارات) إن وجدت');
+ const foi=finOtherIncome();
+ /* دخل سنوي آخر من الداعمة ومن ملخص القوائم المالية آخر سنتين، بلا ازدواج:
+    إن تطابقا أو كانا عوائد الاستثمارات نفسها أُخذ واحد منهما، وإن اختلف نوعهما جُمعا */
+ if(oi&&oi.v>=1000&&foi){
+  const sameAmt=Math.abs(oi.v-foi.v)<=Math.max(1000,foi.v*0.02);
+  const sameKind=foi.cats.length===1&&(foi.cats[0]==='inv'||foi.cats[0]==='total');
+  if(sameAmt||sameKind){
+   const pick=foi.v>=oi.v?foi:oi;
+   setF('otherIncome',pick.v,pick.src,
+    `من ملخص القوائم المالية: ${foi.note}${foi.prev?' · العام السابق '+fmt(foi.prev):''} — والمستندات الداعمة تذكر ${fmt(oi.v)}، أُخذ واحد منهما منعاً للازدواج. يسند دخل المشروع في التغطية أمام القسط`);
+  }else{
+   setF('otherIncome',oi.v+foi.v,oi.src+' + '+foi.src,
+    `مستندات داعمة ${fmt(oi.v)} + ملخص القوائم المالية (${foi.note})${foi.prev?' · العام السابق في الملخص '+fmt(foi.prev):''}. يسند دخل المشروع في التغطية أمام القسط`);
+  }
+ }
+ else if(foi)setF('otherIncome',foi.v,foi.src,
+  `من ملخص القوائم المالية آخر سنتين: ${foi.note}${foi.prev?' · العام السابق'+(foi.prevYr?' '+foi.prevYr:'')+' '+fmt(foi.prev):''}. يسند دخل المشروع في التغطية أمام القسط`);
+ else if(oi&&oi.v>=1000)setF('otherIncome',oi.v,oi.src,'يسند دخل المشروع في التغطية أمام القسط');
+ else setF('otherIncome',null,null,(READ('sup')||READ('fin'))?'لم يُعثر على عائد سنوي في المستندات الداعمة ولا في ملخص القوائم المالية — أدخله يدوياً إن وجد':'يُؤخذ من المستندات الداعمة وملخص القوائم المالية (عوائد الاستثمارات والإيجارات والأوقاف) إن وجدت');
  // ملخص القوائم المالية: مجموع أحدث عام ثم العام الذي قبله، بالموجب (فائض) أو السالب (عجز)، والديون فقط
  {const tots=finTotals();
   const setTot=(id,yid,c,emptyNote)=>{
@@ -1529,31 +1673,126 @@ function extract(){
    else{setF(id,null,null,emptyNote);setF(yid,null);}};
   setTot('finTotal','finTotalYear',tots[0],READ('fin')?'لم يُعثر على مجموع أحدث عام (فائض/عجز) في ملخص القوائم المالية — أدخله يدوياً بالموجب أو السالب':'يُؤخذ من ملخص القوائم المالية');
   setTot('finTotalPrev','finTotalPrevYear',tots[1],READ('fin')?'لم يظهر عام ثانٍ في ملخص القوائم المالية — أدخله يدوياً إن وجد':'يُؤخذ من ملخص القوائم المالية إن ظهر عامان');}
- const dbt=finPick(/(?:ال)?قروض(?:\s*(?:ال)?(?:طويلة|قصيرة)\s*(?:ال)?أجل)?|(?:ال)?قرض\s*(?:ال)?حسن|(?:ال)?تمويل\s*(?:طويل|قصير)|التزامات\s*(?:ال)?(?:تمويل|مالية)|(?:ال)?مستحقات\s*(?:ال)?(?:طويلة|قصيرة)\s*(?:ال)?أجل|(?:ال)?مستحق\s*(?:ل|إلى|الى)\s*(?:جهات|بنوك|البنوك)/,0);
- if(dbt.length&&dbt[0].v>0){setF('debts',dbt[0].v,dbt[0].src,dbt[0].note);setF('debtsFlag','يوجد',dbt[0].src);}
- else if(dbt.length){setF('debts','0',dbt[0].src);setF('debtsFlag','لا يوجد',dbt[0].src,'بند القروض مذكور بقيمة صفر');}
- else{const t=findText(['fin'],/(?:ال)?قروض|التزامات\s*(?:ال)?تمويل/);setF('debts',null);setF('debtsFlag',null,null,t?'وُجد بند قروض دون رقم مقروء':files.fin.some(f=>f.pages)?'لم يُذكر بند قروض في النص المقروء — لا يعني ذلك عدم وجود ديون':'');}
- // شروط النوع
- const own=findText(['sup','feas','req','lic'],/صك\s*(?:ال)?(?:ملكية|تملك)?|ملكية\s*(?:ال)?أرض|(?:ال)?أرض\s*(?:ال)?مملوكة|مملوكة\s*لل(?:جمعية|جهة|شركة)/);
- const rent=findText(['lease','sup','feas','req'],/(?:ال)?أرض\s*(?:ال)?مستأجرة|استئجار\s*(?:ال)?أرض|عقد\s*(?:إيجار|ايجار|استئجار)\s*(?:ال)?أرض/);
- if(rent)setF('land','مستأجرة',rent.src);else if(own)setF('land','ملك للجهة',own.src);else setF('land',null);
- const ly=collect(['lease','sup'],[/مدة\s*(?:ال)?(?:عقد|إيجار|ايجار|الإيجار|إجارة|الإجارة|العقد)/],yearsIn,sameNum);setC('landYears',ly);
- const pm=findText(['sup','feas','req'],/رخصة\s*(?:ال)?بناء/);
- if(pm){let ex=null;for(const w of walk(['sup'])){if(w.f!==pm.w.f)continue;const m=w.line.match(LICEXP_T[0]);if(m){const r=valueNear(w,m,dateIn);if(r){ex=r.v;break;}}}
-  const pd=parseDate(ex);if(pd)setF('permit',pd.date>=today()?'سارية':'منتهية',pm.src,'تاريخ انتهاء رخصة البناء: '+ex);else setF('permit',null,null,'ذُكرت رخصة بناء دون تاريخ انتهاء مقروء — تحقق من سريانها');}
- else setF('permit',null);
- let lr=0,lsrc=[];for(const f of files.lease){if(!f.pages)continue;const save=files.lease;files.lease=[f];const r=collect(['lease'],[/(?:ال)?(?:أجرة|اجرة|إيجار|ايجار)\s*(?:ال)?سنوي(?:ة)?|قيمة\s*(?:ال)?(?:إيجار|ايجار|أجرة|اجرة)\s*(?:ال)?سنوي(?:ة)?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:أجرة|اجرة)\s*(?:ال)?سنوية|Annual\s*Rent/i],numGet(1000),sameNum);files.lease=save;if(r.length){lr+=r[0].v;lsrc.push(r[0].src);}}
- const RENT_T=[/(?:ال)?(?:أجرة|اجرة|إيجار|ايجار)\s*(?:ال)?سنوي(?:ة)?|قيمة\s*(?:ال)?(?:إيجار|ايجار|أجرة|اجرة)(?:\s*(?:ال)?سنوي(?:ة)?)?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:أجرة|اجرة|إيجارات|ايجارات)(?:\s*(?:ال)?سنوية)?|(?:ال)?دخل\s*(?:ال)?(?:إيجاري|الإيجاري)|Annual\s*Rent/i];
- if(lr)setF('leaseRent',lr,lsrc.join(' + '));
- else cascade('leaseRent',['req','feas'],RENT_T,numGet(1000));
- const leaseTxt=[...walk(['lease'])].map(w=>norm1(w.line)).join(' ');
- if(READ('lease'))setF('leased',/موجر\S*\s*جزئي|اشغال\s*جزئي/.test(leaseTxt)?'مؤجر جزئياً':/موجر\S*\s*(?:بالكامل|كامل)/.test(leaseTxt)?'مؤجر بالكامل':lr&&F.gross.v&&lr<0.9*+F.gross.v?'مؤجر جزئياً':'مؤجر بالكامل',SLOTNAME.lease+(lsrc.length?' — '+lsrc[0]:''),'عقود الإيجار مرفوعة ومقروءة');
- else{const LS=[[/غير\s*مؤجر|شاغر|خال(?:ٍ|ي)?\s*من\s*(?:ال)?مستأجرين/,'غير مؤجر'],[/مؤجر(?:ة)?\s*جزئي|إشغال\s*جزئي/,'مؤجر جزئياً'],[/مؤجر(?:ة)?\s*(?:بالكامل|كامل)|مؤجر(?:ة)?\s*حالياً|عقود\s*(?:ال)?(?:إيجار|ايجار)\s*(?:ال)?قائمة|نسبة\s*(?:ال)?إشغال\s*:?\s*100/,'مؤجر بالكامل']];
-  let hit=null;for(const sid of ['req','feas']){for(const w of walk([sid])){for(const [re,v] of LS)if(re.test(w.line)){hit={v,src:srcOf(w)};break;}if(hit)break;}if(hit)break;}
-  if(hit)setF('leased',hit.v,hit.src);else setF('leased',null);}
- const gv=findText(['sup','req','feas','lease'],/عقد\s*(?:من\s*)?(?:ال)?باطن/);
- const gc=findText(['sup','req','feas'],/عقد[\u0621-\u064A ]{0,25}(?:وزارة|هيئة|أمانة|امانة|بلدية|جهة\s*حكومية|حكومي)|(?:وزارة|هيئة|أمانة|امانة)[\u0621-\u064A ]{0,30}عقد/);
- if(gv)setF('govc','عقد من الباطن',gv.src);else if(gc)setF('govc','عقد مع جهة حكومية',gc.src);else setF('govc',null);
+ /* هل على الجمعية ديون؟ من ملخص القوائم المالية: إجمالي الديون/القروض إن وُجد، وإلا مجموع بنودها
+    (قروض طويلة/قصيرة الأجل، التزامات تمويلية، مستحق لأطراف ذات علاقة، ذمم دائنة) بأحدث عام */
+ {
+  const noneTxt=findText(['fin'],/لا\s*توجد\s*(?:ال)?(?:ديون|قروض)|بدون\s*(?:ال)?(?:ديون|قروض)|خاليه\s*من\s*(?:ال)?(?:ديون|قروض)|لا\s*يوجد\s*(?:ال)?(?:ديون|قروض)/);
+  const totRows=finRows(/اجمالي\s*(?:ال)?(?:ديون|قروض|التزامات\s*(?:ال)?(?:تمويلية|تمويليه|مالية|ماليه))|(?:ال)?(?:ديون|قروض)\s*(?:ال)?اجماليه|مجموع\s*(?:ال)?(?:ديون|قروض)/,0);
+  const compCats=[
+   ['long',/قروض\s*(?:ال)?طويلة\s*(?:ال)?اجل|قروض\s*(?:ال)?طويلة|التزامات\s*(?:ال)?تمويلية\s*(?:ال)?طويلة|تمويل\s*(?:ال)?طويل\s*(?:ال)?اجل/,'قروض طويلة الأجل'],
+   ['short',/قروض\s*(?:ال)?قصيرة\s*(?:ال)?اجل|قروض\s*(?:ال)?قصيرة|الجزء\s*(?:ال)?متداول\s*من\s*(?:ال)?قروض|تمويل\s*(?:ال)?قصير\s*(?:ال)?اجل/,'قروض قصيرة الأجل'],
+   ['rel',/مستحق\s*(?:ل|الى|إلى)\s*(?:ال)?(?:اطراف|أطراف)\s*(?:ذات|ذوي)\s*(?:ال)?علاقة|مستحقات\s*(?:ال)?(?:اطراف|أطراف)\s*(?:ذات|ذوي)\s*(?:ال)?علاقة/,'مستحق لأطراف ذات علاقة'],
+   ['finliab',/التزامات\s*(?:ال)?(?:تمويلية|تمويليه|مالية|ماليه)|التزامات\s*(?:ال)?عقود\s*(?:ال)?ايجار|التزامات\s*(?:ال)?تاجير/,'التزامات تمويلية'],
+   ['pay',/ذمم\s*(?:ال)?دائنة|ذمم\s*(?:ال)?داينة|مصروفات\s*(?:ال)?مستحقة|مستحقات\s*(?:ال)?دائنة/,'ذمم دائنة ومستحقات'],
+   ['loan',/(?:ال)?قروض|(?:ال)?قرض\s*(?:ال)?حسن|(?:ال)?ديون/,'قروض/ديون']];
+  const comps=[];
+  for(const [cat,re,name] of compCats){
+   if(cat==='loan'&&comps.length)continue; /* البند العام لا يُجمع مع تفصيله */
+   const rows=finRows(re,0).filter(r=>!/اجمالي|مجموع/.test(norm1(r.label)));
+   if(!rows.length)continue;
+   rows.sort((a,b)=>(b.yr||0)-(a.yr||0)||b.v-a.v);
+   comps.push({...rows[0],cat,name});
+  }
+  const tot=totRows.sort((a,b)=>(b.yr||0)-(a.yr||0)||b.v-a.v)[0];
+  if(tot&&tot.v>0){
+   setF('debts',tot.v,tot.src,`إجمالي الديون/القروض في ملخص القوائم المالية${tot.yr?' لعام '+tot.yr:''}${tot.prev!=null?' · العام السابق '+fmt(tot.prev):''}`);
+   setF('debtsFlag','يوجد',tot.src);
+  }else if(comps.some(c=>c.v>0)){
+   const pos=comps.filter(c=>c.v>0);
+   const yr=Math.max(...pos.map(c=>c.yr||0))||null;
+   setF('debts',pos.reduce((a,c)=>a+c.v,0),
+    pos.map(c=>c.src).filter((v,i,a)=>a.indexOf(v)===i).join(' + '),
+    `من ملخص القوائم المالية${yr?' لعام '+yr:''}: `+pos.map(c=>`${c.name} ${fmt(c.v)}`).join(' + '));
+   setF('debtsFlag','يوجد',pos[0].src);
+  }else if(noneTxt||tot||comps.length){
+   const src=(noneTxt&&noneTxt.src)||(tot&&tot.src)||comps[0].src;
+   setF('debts','0',src);setF('debtsFlag','لا يوجد',src,noneTxt?'مذكور صراحة في ملخص القوائم المالية':'بند القروض/الديون مذكور بقيمة صفر في ملخص القوائم المالية');
+  }else{
+   setF('debts',null);
+   setF('debtsFlag',null,null,READ('fin')?'لم يُذكر بند ديون/قروض في ملخص القوائم المالية المقروء — لا يعني ذلك عدم وجود ديون':'يُؤخذ من ملخص القوائم المالية');
+  }
+ }
+ // شروط نوع المشروع من المستندات الداعمة أولاً (كل أوراق المشروع فيها: صك، رخصة بناء، عقد إيجار الأرض...)، ثم الدراسة والنموذج وعقود الإيجار
+ {
+  const supName=files.sup.map(f=>f.name).join(' ');
+  const own=findText(['sup'],/صك\s*(?:ال)?(?:ملكية|تملك)?|ملكية\s*(?:ال)?أرض|(?:ال)?أرض\s*(?:ال)?مملوكة|مملوكة\s*لل(?:جمعية|جهة|شركة)|(?:ال)?أرض\s*ملك\s*لل(?:جمعية|جهة)|بموجب\s*(?:ال)?صك/)
+   ||findText(['feas','req','lic'],/صك\s*(?:ال)?(?:ملكية|تملك)?|ملكية\s*(?:ال)?أرض|(?:ال)?أرض\s*(?:ال)?مملوكة|مملوكة\s*لل(?:جمعية|جهة|شركة)/)
+   ||(/صك/.test(supName)?{src:SLOTNAME.sup+' — اسم الملف: '+files.sup.find(f=>/صك/.test(f.name)).name}:null);
+  const rent=findText(['sup'],/(?:ال)?أرض\s*(?:ال)?مستأجرة|(?:ال)?أرض\s*مؤجرة\s*من|استئجار\s*(?:ال)?أرض|عقد\s*(?:إيجار|ايجار|استئجار)\s*(?:ال)?أرض|مستأجر\s*(?:ال)?أرض/)
+   ||findText(['lease','feas','req'],/(?:ال)?أرض\s*(?:ال)?مستأجرة|(?:ال)?أرض\s*مؤجرة\s*من|استئجار\s*(?:ال)?أرض|عقد\s*(?:إيجار|ايجار|استئجار)\s*(?:ال)?أرض/)
+   ||(/عقد\s*(?:إيجار|ايجار)\s*(?:ال)?أرض|استئجار\s*(?:ال)?أرض/.test(supName)?{src:SLOTNAME.sup+' — اسم الملف: '+files.sup.find(f=>/أرض/.test(f.name)).name}:null);
+  if(rent)setF('land','مستأجرة',rent.src);else if(own)setF('land','ملك للجهة',own.src);else setF('land',null,null,READ('sup')?'لم يُعثر على صك ملكية أو عقد استئجار أرض في المستندات الداعمة':'تُؤخذ من المستندات الداعمة (صك الملكية أو عقد استئجار الأرض)');
+  const ly=collect(['sup','lease','feas','req'],[/مدة\s*(?:ال)?(?:عقد|إيجار|ايجار|الإيجار|إجارة|الإجارة|العقد|استئجار)/,/(?:ال)?أرض[^|]{0,60}لمدة/,/مستأجرة[^|]{0,40}لمدة/],yearsIn,sameNum);
+  setC('landYears',ly);
+  /* رخصة البناء من الداعمة: وجودها ورقمها وتاريخا الإصدار والانتهاء وسريانها */
+  const pmNone=findText(['sup','feas','req'],/لا\s*توجد\s*رخصة\s*(?:ال)?بناء|لم\s*تصدر\s*رخصة\s*(?:ال)?بناء|بدون\s*رخصة\s*(?:ال)?بناء|رخصة\s*(?:ال)?بناء\s*غير\s*موجودة/);
+  const pm=findText(['sup'],/رخصة\s*(?:ال)?(?:بناء|إنشاء|انشاء)|تصريح\s*(?:ال)?بناء/)
+   ||findText(['feas','req'],/رخصة\s*(?:ال)?(?:بناء|إنشاء|انشاء)|تصريح\s*(?:ال)?بناء/)
+   ||(/رخصة\s*(?:ال)?بناء/.test(supName)?{src:SLOTNAME.sup+' — اسم الملف: '+files.sup.find(f=>/رخصة/.test(f.name)).name,w:null}:null);
+  let permitInfo='';
+  const pmIsNone=pm&&pm.w&&/لا\s*توجد|لم\s*تصدر|بدون\s*رخصة/.test(norm1(pm.w.line));
+  if(pmNone&&(!pm||pmIsNone)){setF('permit','غير موجودة',pmNone.src);permitInfo='غير موجودة (مذكور صراحة)';}
+  else if(pm){
+   let ex=null,iss=null,num=null;
+   const pmFiles=pm.w?[pm.w.f]:files.sup.filter(f=>f.pages);
+   for(const f of pmFiles){
+    const save=files.sup;files.sup=[f];
+    for(const w of walk(['sup'])){
+     if(!num){const mm=lat(w.line).match(/رقم\s*(?:ال)?(?:رخصة|تصريح)(?:\s*(?:ال)?بناء)?\s*[:：\-]?\s*(\d[\d\-\/]{2,})/)
+       ||(/رخصة\s*(?:ال)?بناء/.test(w.line)?lat(w.line).match(/رقم\s*[:：\-]?\s*(\d[\d\-\/]{2,})/):null);
+      if(mm)num=mm[1];}
+     if(!ex){const m=matchN(w.line,LICEXP_T[0]);if(m){const r=valueNear(w,m,dateIn);if(r)ex=r.v;}}
+     if(!iss){const m=matchN(w.line,/تاريخ\s*(?:ال)?(?:إصدار|اصدار|منح)|صدرت\s*(?:في|بتاريخ)/);if(m){const r=valueNear(w,m,dateIn);if(r)iss=r.v;}}
+    }
+    files.sup=save;
+   }
+   const pd=parseDate(ex);
+   const validWord=findText(['sup'],/رخصة\s*(?:ال)?بناء\s*(?:ال)?سارية|سارية\s*(?:ال)?مفعول/);
+   if(pd)setF('permit',pd.date>=today()?'سارية':'منتهية',pm.src,'تاريخ انتهاء رخصة البناء: '+ex);
+   else if(validWord)setF('permit','سارية',validWord.src,'مذكور أنها سارية في المستندات الداعمة');
+   else setF('permit',null,null,'وُجدت رخصة بناء في المستندات الداعمة دون تاريخ انتهاء مقروء — تحقق من سريانها');
+   permitInfo=['موجودة',num?'رقمها '+num:'',iss?'صدرت '+iss:'',ex?'تنتهي '+ex:''].filter(Boolean).join(' · ');
+  }
+  else setF('permit',null,null,READ('sup')?'لم يُعثر على رخصة بناء في المستندات الداعمة':'تُؤخذ من المستندات الداعمة (رخصة البناء)');
+  setF('permitInfo',permitInfo||null,pm?pm.src:(pmNone?pmNone.src:null));
+  let lr=0,lsrc=[];for(const f of files.lease){if(!f.pages)continue;const save=files.lease;files.lease=[f];const r=collect(['lease'],[/(?:ال)?(?:أجرة|اجرة|إيجار|ايجار)\s*(?:ال)?سنوي(?:ة)?|قيمة\s*(?:ال)?(?:إيجار|ايجار|أجرة|اجرة)\s*(?:ال)?سنوي(?:ة)?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:أجرة|اجرة)\s*(?:ال)?سنوية|Annual\s*Rent/i],numGet(1000),sameNum);files.lease=save;if(r.length){lr+=r[0].v;lsrc.push(r[0].src);}}
+  const RENT_T=[/(?:ال)?(?:أجرة|اجرة|إيجار|ايجار)\s*(?:ال)?سنوي(?:ة)?|قيمة\s*(?:ال)?(?:إيجار|ايجار|أجرة|اجرة)(?:\s*(?:ال)?سنوي(?:ة)?)?|(?:إجمالي|اجمالي)\s*(?:ال)?(?:أجرة|اجرة|إيجارات|ايجارات)(?:\s*(?:ال)?سنوية)?|(?:ال)?دخل\s*(?:ال)?(?:إيجاري|الإيجاري)|Annual\s*Rent/i];
+  if(lr)setF('leaseRent',lr,lsrc.join(' + '));
+  else cascade('leaseRent',['req','feas'],RENT_T,numGet(1000));
+  const leaseTxt=[...walk(['lease'])].map(w=>norm1(w.line)).join(' ');
+  if(READ('lease'))setF('leased',/موجر\S*\s*جزئي|اشغال\s*جزئي/.test(leaseTxt)?'مؤجر جزئياً':/موجر\S*\s*(?:بالكامل|كامل)/.test(leaseTxt)?'مؤجر بالكامل':lr&&F.gross.v&&lr<0.9*+F.gross.v?'مؤجر جزئياً':'مؤجر بالكامل',SLOTNAME.lease+(lsrc.length?' — '+lsrc[0]:''),'عقود الإيجار مرفوعة ومقروءة');
+  else{const LS=[[/غير\s*مؤجر|شاغر|خال(?:ٍ|ي)?\s*من\s*(?:ال)?مستأجرين/,'غير مؤجر'],[/مؤجر(?:ة)?\s*جزئي|إشغال\s*جزئي/,'مؤجر جزئياً'],[/مؤجر(?:ة)?\s*(?:بالكامل|كامل)|مؤجر(?:ة)?\s*حالياً|عقود\s*(?:ال)?(?:إيجار|ايجار)\s*(?:ال)?قائمة|نسبة\s*(?:ال)?إشغال\s*:?\s*100/,'مؤجر بالكامل']];
+   let hit=null;for(const sid of ['sup','req','feas']){for(const w of walk([sid])){for(const [re,v] of LS)if(re.test(w.line)){hit={v,src:srcOf(w)};break;}if(hit)break;}if(hit)break;}
+   if(hit)setF('leased',hit.v,hit.src);else setF('leased',null);}
+  const gv=findText(['sup','req','feas','lease'],/عقد\s*(?:من\s*)?(?:ال)?باطن/);
+  let gc=null;
+  for(const sid of ['sup','req','feas']){for(const w of walk([sid])){
+   if(/أرض|ارض/.test(w.line))continue; /* عقد إيجار الأرض من هيئة ليس عقداً حكومياً للمشروع */
+   if(testN(/عقد\s*(?:مع\s*)?(?:ال)?(?:وزارة|هيئة|أمانة|امانة|بلدية|جهة\s*حكومية)|عقد\s*(?:ال)?حكومي|(?:ال)?جهة\s*(?:ال)?حكومية[^|]{0,25}عقد/,w.line)){gc={src:srcOf(w)};break;}}
+   if(gc)break;}
+  if(gv)setF('govc','عقد من الباطن',gv.src);else if(gc)setF('govc','عقد مع جهة حكومية',gc.src);else setF('govc',null);
+  /* نص الشروط: ملخص الأرض والرخصة والعقد + أسطر الشروط الصريحة في المستندات الداعمة، كلٌّ بمصدره */
+  const condLines=[],condSrcs=[];
+  const addCond=(txt,src)=>{if(txt&&!condLines.includes(txt)){condLines.push(txt);if(src&&!condSrcs.includes(src))condSrcs.push(src);}};
+  if(F.land.v==='مستأجرة')addCond(`الأرض مستأجرة${numV('landYears')!=null?' لمدة '+numV('landYears')+' سنة':''}`,rent&&rent.src);
+  else if(F.land.v==='ملك للجهة')addCond('الأرض ملك للجهة (صك ملكية)',own&&own.src);
+  if(permitInfo)addCond('رخصة البناء: '+permitInfo,pm?pm.src:(pmNone?pmNone.src:null));
+  if(F.govc.v&&F.govc.v!==U)addCond('العقد الحكومي: '+F.govc.v,(gv||gc)&&((gv||gc).src));
+  if(F.leased.v&&F.leased.v!==U)addCond('المبنى: '+F.leased.v,F.leased.src);
+  const seenCond=new Set();
+  for(const w of walk(['sup'])){
+   const nl=norm1(w.line);
+   if(!/يشترط|شرط\s|الشروط|يلتزم|لا\s*يجوز|يحظر|يمنع|على\s*(?:ال)?جمعية\s*ان|رسوم\s*رمزية|اجرة\s*(?:ال)?ارض|بدل\s*(?:ال)?ايجار\s*(?:ال)?ارض/.test(nl))continue;
+   const txt=uniFix(w.line).replace(/\s+/g,' ').trim().slice(0,190);
+   if(txt.length<12||seenCond.has(norm1(txt)))continue;
+   seenCond.add(norm1(txt));
+   addCond(txt,srcOf(w));
+   if(condLines.length>=10)break;
+  }
+  setF('condText',condLines.length?condLines.map(x=>'• '+x).join('\n'):null,
+   condSrcs.length?condSrcs.join(' + '):null,
+   condLines.length?'من المستندات الداعمة — راجعها وعدّلها إن لزم':(READ('sup')?'لم تُستخرج شروط صريحة من المستندات الداعمة':'تُؤخذ من المستندات الداعمة (كل أوراق المشروع)'));
+ }
  // مجلس الإدارة
  const ROLE=/رئيس\s*(?:ال)?مجلس(?:\s*(?:ال)?إدارة)?|نائب\s*(?:ال)?رئيس|أمين\s*(?:ال)?صندوق|المشرف\s*(?:ال)?مالي|عضو(?:\s*مجلس\s*(?:ال)?إدارة)?|الرئيس|رئيس/;
  const BAD=/العمل خارج|خارج الجمعية|جهة العمل|الوظيفة|المهنة|السلام|تحية|وبعد|المكرم|حفظه|سلمه|الموضوع|إشارة|خطاب|الاسم|المنصب|الصفة|رقم|الهوية|السجل|جوال|الجوال|البريد|مجلس الإدارة$|أعضاء|اعضاء|قائمة|التاريخ|تاريخ|المؤهل|الجنسية|التوقيع|^م$|بيان/;
@@ -1580,11 +1819,22 @@ function deriveLic(){
 }
 
 /* ---------- عرض الحقول ---------- */
-const COMPAT=()=>{const a=numV('reqValue'),b=numV('feasValue');
- if(a==null||b==null)return {st:'na',t:'لا يمكن المقارنة: توجد قيمة ناقصة',a,b};
- const d=b-a;return Math.abs(d)<=1?{st:'ok',t:'متطابقين',a,b,d}:{st:'bad',t:'غير متطابقين',a,b,d};};
+/* تطابق المشروع: مبلغ التمويل (من نموذج طلب التمويل) + مساهمة الجمعية = مبلغ/تكلفة المشروع في دراسة الجدوى
+   تُحسب تلقائياً من القيم المستخرجة، بلا إدخال يدوي */
+const COMPAT=()=>{
+ const value=numV('value');
+ let rq=numV('requested'),ow=numV('own');
+ if(ow==null&&value!=null&&rq!=null)ow=value-rq;
+ if(rq==null&&value!=null&&ow!=null)rq=value-ow;
+ const sum=(rq!=null&&ow!=null)?rq+ow:null;
+ const b=numV('feasValue');
+ if(sum==null||b==null)return {st:'na',t:'لا يمكن المقارنة: توجد قيمة ناقصة',a:sum,b,rq,ow,
+  miss:[rq==null?'مبلغ التمويل':null,ow==null?'مساهمة الجمعية':null,b==null?'تكلفة المشروع في دراسة الجدوى':null].filter(Boolean)};
+ const d=b-sum;
+ return Math.abs(d)<=1?{st:'ok',t:'متطابقين',a:sum,b,d,rq,ow}:{st:'bad',t:'غير متطابقين',a:sum,b,d,rq,ow};};
+const compatEq=c=>(c.rq!=null&&c.ow!=null)?`مبلغ التمويل (${fmt(c.rq)}) + مساهمة الجمعية (${fmt(c.ow)}) = ${fmt(c.a)} ريال`:'مبلغ التمويل + مساهمة الجمعية';
 /* ---------- مربعات القيم الرئيسية تحت الملفات ---------- */
-const INS_SLOTS=['feas','lic','req','fin'];
+const INS_SLOTS=['feas','lic','req','fin','sup'];
 const pct1=(x,base)=>x!=null&&base?(x/base*100).toFixed(1)+'%':'—';
 const srcTxt=id=>F[id].man?'أُدخل يدوياً':F[id].src?'المصدر: '+F[id].src:F[id].cands?'وُجدت عدة قيم — اختر الصحيحة في قسم «البيانات المستخرجة»':'لم يُعثر عليه — أدخله يدوياً في قسم «البيانات المستخرجة»';
 function ib(k,v,sub,cls=''){return `<div class="ib ${cls}"><div class="k">${esc(k)}</div><div class="v">${v}</div>${sub.map(x=>x?`<div class="s">${esc(x)}</div>`:'').join('')}</div>`;}
@@ -1611,21 +1861,43 @@ function renderInsights(){
    const okc=op==null?'':op>=30-1e-9?'ok':'bad';
    rb.innerHTML=ib('مبلغ التمويل',req!=null?esc(fmt(req))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(req,value))}</span>`:'<span class="wait">—</span>',[srcTxt('requested'),value?`النسبة من تكلفة المشروع الإجمالية (${fmt(value)} ريال)`:'تحتاج تكلفة المشروع الإجمالية لحساب النسبة'])
     +ib('كم عند الجمعية؟ — مساهمة الجمعية',o.v!=null?esc(fmt(o.v))+' <small>ريال</small>'+` <span class="pct">${esc(pct1(o.v,value))}</span>`:'<span class="wait">—</span>',[op==null?'':okc==='ok'?'✓ مساهمة الجهة مستوفية (30% فأكثر)':'⚠ تنبيه: مساهمة الجمعية أقل من 30% من تكلفة المشروع الإجمالية',o.src],okc);}}
+ const sb=$('ins_sup');if(sb){
+  sb.innerHTML=!show('sup')?'':wait('sup')?ib('شروط المشروع من المستندات الداعمة','<span class="wait">تظهر بعد القراءة</span>',[]):
+   ib('شروط المشروع',esc([F.land.v!==U?'الأرض: '+F.land.v:'',F.permit.v!==U?'رخصة البناء: '+F.permit.v:''].filter(Boolean).join(' · ')||'—'),
+    [F.permitInfo.v||'',F.condText.v?F.condText.v.split('\n')[0].replace(/^• /,''):'',srcTxt('condText')]);}
  const out=$('cmpOut');if(out){const c=COMPAT();$('cmpBox').className='cmp '+(c.st==='ok'?'ok':c.st==='bad'?'bad':'na');
-  out.innerHTML=`<div class="big">${esc(c.st==='na'&&!files.feas.length&&!files.req.length?'بانتظار الملفات':c.t)}</div>`+(c.st!=='na'?`<div class="cmpVals"><div><span>تكلفة المشروع الإجمالية — دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div><div><span>تكلفة المشروع الإجمالية — نموذج طلب التمويل</span><b>${esc(fmt(c.a))} ريال</b><small>${esc(srcTxt('reqValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من التكلفة في نموذج الطلب — الدراسة ${c.d>0?'أعلى':'أقل'}</small></div>`:''}</div>`:`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':(c.a==null&&c.b==null?'لم تُقرأ القيمتان':c.a==null?'لم تُقرأ تكلفة المشروع الإجمالية من نموذج الطلب':'لم تُقرأ تكلفة المشروع الإجمالية من دراسة الجدوى')+' — يمكنك إدخالها من «تعديل القيمتين يدوياً».'):'تُملأ تلقائياً عند رفع دراسة الجدوى ونموذج طلب التمويل.'}</div>`);
-  {const v=numV('reqValue')??numV('value'),rq=numV('requested'),ow=numV('own');let h='';
-   if(v!=null&&rq!=null&&ow!=null){const d=rq+ow-v;h=Math.abs(d)<=1?`<div class="sumchk ok">✓ مبلغ التمويل (${fmt(rq)}) + مساهمة الجمعية (${fmt(ow)}) = تكلفة المشروع الإجمالية (${fmt(v)})</div>`:`<div class="sumchk bad">✗ مبلغ التمويل (${fmt(rq)}) + مساهمة الجمعية (${fmt(ow)}) = ${fmt(rq+ow)} لا يساوي تكلفة المشروع الإجمالية (${fmt(v)}) — الفرق ${fmt(Math.abs(d))} ريال</div>`;}
-   out.insertAdjacentHTML('beforeend',h);}
+  const eqLine=c.a!=null?`<div class="sumchk ${c.st==='ok'?'ok':c.st==='bad'?'bad':''}">${c.st==='ok'?'✓':c.st==='bad'?'✗':'•'} ${esc(compatEq(c))} ${c.b!=null?(c.st==='ok'?'= تكلفة المشروع في دراسة الجدوى ('+fmt(c.b)+' ريال)':'مقابل تكلفة المشروع في دراسة الجدوى ('+fmt(c.b)+' ريال) — الفرق '+fmt(Math.abs(c.d))+' ريال'):''}</div>`:'';
+  out.innerHTML=`<div class="big">${esc(c.st==='na'&&!files.feas.length&&!files.req.length?'بانتظار الملفات':c.t)}</div>`
+   +(c.st!=='na'
+    ?`<div class="cmpVals"><div><span>مبلغ التمويل + مساهمة الجمعية</span><b>${esc(fmt(c.a))} ريال</b><small>مبلغ التمويل ${esc(fmt(c.rq))} (${esc(srcTxt('requested'))}) + مساهمة الجمعية ${esc(fmt(c.ow))} (${esc(srcTxt('own'))})</small></div><div><span>تكلفة المشروع الإجمالية — دراسة الجدوى</span><b>${esc(fmt(c.b))} ريال</b><small>${esc(srcTxt('feasValue'))}</small></div>${c.st==='bad'?`<div><span>الفرق</span><b>${esc(fmt(Math.abs(c.d)))} ريال</b><small>تكلفة الدراسة ${c.d>0?'أعلى':'أقل'} من مبلغ التمويل + مساهمة الجمعية</small></div>`:''}</div>`+eqLine
+    :`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':'ينقص: '+(c.miss||[]).join('، ')+' — تُملأ تلقائياً من الملفات، ويمكن تعديلها في «البيانات المستخرجة».'):'تُحسب تلقائياً: مبلغ التمويل + مساهمة الجمعية مقابل تكلفة المشروع في دراسة الجدوى.'}</div>`+eqLine);
   ['feasValue','reqValue'].forEach(id=>{const e=$('c_'+id);if(!e)return;e.disabled=!!approved;if(document.activeElement!==e){const n=numV(id);e.value=n!=null?fmt(n):F[id].v||'';}});}
 }
 $('slots').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)return;const n=lat(e.target.value).replace(/[,،\s]/g,'');F[id]={v:n===''?'':isNaN(+n)?e.target.value:String(+n),src:null,note:'',man:true};dirty=true;evaluate();});
 $('slots').addEventListener('change',e=>{if(e.target.dataset.cf){renderFields();renderInsights();}});
 function compatHTML(){const c=COMPAT();const col=c.st==='ok'?'var(--g)':c.st==='bad'?'var(--r)':'var(--y)';/* نفس نتيجة مربع المقارنة أعلى الصفحة */
- return `<div class="fld"><div style="font-size:20px;font-weight:700;color:${col}">${esc(c.t)}</div>${c.st==='bad'?`<div class="hint">الفرق: ${esc(sgn(c.d))} ريال (${esc((Math.abs(c.d)/c.a*100).toFixed(1))}% من التكلفة في نموذج الطلب) — الدراسة ${c.d>0?'أعلى':'أقل'} من الطلب</div>`:''}${c.st==='na'?'<div class="hint">أدخل القيمة الناقصة يدوياً لإتمام المقارنة.</div>':''}</div>`;}
+ return `<div class="fld"><div style="font-size:20px;font-weight:700;color:${col}">${esc(c.t)}</div><div class="hint">${esc(compatEq(c))}${c.b!=null?' مقابل تكلفة المشروع في دراسة الجدوى ('+fmt(c.b)+' ريال)':''}</div>${c.st==='bad'?`<div class="hint">الفرق: ${esc(fmt(Math.abs(c.d)))} ريال — تكلفة الدراسة ${c.d>0?'أعلى':'أقل'} من مبلغ التمويل + مساهمة الجمعية</div>`:''}${c.st==='na'?'<div class="hint">ينقص: '+esc((c.miss||[]).join('، '))+' — تُملأ تلقائياً من الملفات.</div>':''}</div>`;}
+/* مربع اسم الجهة أعلى بجانب «ملفات الجهة المتقدمة»: يُملأ تلقائياً وقابل للتعديل، ولا يتكرر أسفل */
+function renderEntityTop(){
+ const inp=$('entityTop');if(!inp)return;
+ if(document.activeElement!==inp)inp.value=F.entity.v||'';
+ inp.disabled=!!approved;
+ const src=$('entityTopSrc');
+ if(src)src.textContent=F.entity.man?'أُدخل يدوياً':F.entity.src?'المصدر: '+F.entity.src:F.entity.v?'':'لم يُعثر عليه في دراسة الجدوى أو طلب التمويل أو ملخص القوائم المالية — اكتبه هنا';
+}
+document.addEventListener('change',e=>{
+ if(e.target&&e.target.id==='entityTop'){
+  F.entity={v:e.target.value.trim(),src:null,note:'',man:true};dirty=true;
+  renderEntityTop();evaluate();
+ }
+ if(e.target&&e.target.id==='copyReqP1')return;
+});
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#copyReqP1'))copyReqP1();});
 function renderFields(){
+ renderEntityTop();
  const groups=[...new Set(FIELDS.map(f=>f.g))];const pt=F.ptype.v;
  $('groups').innerHTML=groups.map(g=>{
-  const fl=FIELDS.filter(f=>f.g===g&&(!f.only||f.only.includes(pt)));
+  const fl=FIELDS.filter(f=>f.g===g&&!f.hide&&(!f.only||f.only.includes(pt)));
   if(!fl.length)return `<div class="grp"><h3>${esc(g)}</h3><p class="hint">اختر نوع المشروع لتظهر شروطه.</p></div>`;
   return `<div class="grp"><h3>${esc(g)}</h3>${fl.map(f=>{const s=F[f.id];const id='f_'+f.id;
    const opts=f.t==='sel'?(f.o.includes(s.v)||!s.v?f.o:[s.v,...f.o]):[];
@@ -1638,7 +1910,7 @@ function renderFields(){
    const cands=f.id!=='entity'&&!s.man&&s.cands&&s.cands.length>1?`<div class="cands" role="group" aria-label="القيم المحتملة">${s.cands.map((c,i)=>`<button type="button" class="cand" data-pick="${f.id}|${i}"><b>${esc((f.id==='finTotal'||f.id==='finTotalPrev')&&!isNaN(+c.v)?sgn(+c.v)+' ريال ('+(+c.v>=0?'فائض':'عجز')+')':f.t==='num'&&!isNaN(+c.v)?fmt(+c.v):f.t==='pct'?c.v+'%':c.v)}</b><span>${esc(c.src)}</span></button>`).join('')}</div>`:'';
    let extra='';if((f.id==='finTotal'||f.id==='finTotalPrev')&&s.v!==''&&!isNaN(+s.v))extra=+s.v>=0?'فائض بالموجب':'عجز بالسالب';if(f.t==='date'&&s.v){const p=parseDate(s.v);extra=p?(p.h?'يعادل '+gstr(p.date):''):'تعذّر فهم التاريخ';}
    const flab=f.id==='finTotal'?(F.finTotalYear.v?'مجموع لعام '+F.finTotalYear.v+' (ريال)':'مجموع لعام — (ريال)'):f.id==='finTotalPrev'?(F.finTotalPrevYear.v?'مجموع لعام '+F.finTotalPrevYear.v+' (ريال)':'مجموع العام السابق (ريال)'):f.l;
-   return `<div class="fld"><label for="${id}">${esc(flab)}</label>${inp}${f.id==='entity'?`<div style="margin-top:6px"><button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من الرخصة وطلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>`:''}<div class="src">${chip}${s.note?`<span class="${s.cands?'pickme':''}">${esc(s.note)}</span>`:''}${extra?`<span>${esc(extra)}</span>`:''}</div>${cands}</div>`;}).join('')}${g==='توافق دراسة الجدوى مع طلب التمويل'?compatHTML():''}</div>`;}).join('');
+   return `<div class="fld"><label for="${id}">${esc(flab)}</label>${inp}<div class="src">${chip}${s.note?`<span class="${s.cands?'pickme':''}">${esc(s.note)}</span>`:''}${extra?`<span>${esc(extra)}</span>`:''}</div>${cands}</div>`;}).join('')}${g==='توافق دراسة الجدوى مع طلب التمويل'?compatHTML():''}</div>`;}).join('');
  document.querySelectorAll('#groups [data-f],#groups [data-pick]').forEach(e=>e.disabled=!!approved);
  $('groups').classList.toggle('locked',!!approved);
 }
@@ -1824,10 +2096,11 @@ function memoHTML(){
  <div class="meta">${esc([F.kind.v,F.ptype.v!==U?'مشروع '+F.ptype.v:'',F.reqDate.v?'تاريخ الطلب: '+F.reqDate.v:''].filter(Boolean).join(' · '))}<br>حالة المذكرة: ${approved?'معتمدة بتاريخ '+esc(approved):'مسودة غير معتمدة'}</div>
  <h2>التوصية</h2><div class="mreco">${esc(L[r.status])}</div><ul>${why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
  <h2>ملخص الدراسة</h2><table>
+ ${row('اسم الجهة',F.entity.v||'غير محدد',S('entity'))}
  ${row('رخصة الجهة',F.licStatus.v+(F.licExp.v?' — تنتهي '+F.licExp.v:''),S('licExp'))}
  ${row('رقم الترخيص',F.licNo.v||'—',S('licNo'))}
  ${row('تكلفة المشروع الإجمالية',sar(r.value),S('value'))}
- ${(()=>{const c=COMPAT();return row('توافق دراسة الجدوى مع الطلب',c.t+(c.st==='bad'?` — الدراسة ${sar(c.b)} والطلب ${sar(c.a)}، الفرق ${fmt(Math.abs(c.d))} ريال`:''),[S('reqValue'),S('feasValue')].filter(Boolean).join(' / '))})()}
+ ${(()=>{const c=COMPAT();return row('تطابق المشروع',c.t+' — '+compatEq(c)+(c.b!=null?' مقابل تكلفة المشروع في دراسة الجدوى '+sar(c.b):'')+(c.st==='bad'?`، الفرق ${fmt(Math.abs(c.d))} ريال`:''),[S('requested'),S('own'),S('feasValue')].filter(Boolean).join(' / '))})()}
  ${row(`التمويل المحسوب (${r.pct}% من التكلفة)`,sar(r.fin),'محسوب')}
  ${r.req!=null?row('مبلغ التمويل',sar(r.req)+(r.value?' — '+pct1(r.req,r.value)+' من تكلفة المشروع الإجمالية':''),S('requested')):''}
  ${(()=>{const o=ownInfo();return o.v!=null?row('مساهمة الجهة',sar(o.v)+(r.value?' — '+pct1(o.v,r.value)+(o.v/r.value>=0.3-1e-9?' (مستوفية)':' (أقل من 30%)'):''),o.calc?'محسوب: تكلفة المشروع الإجمالية − مبلغ التمويل':S('own')):''})()}
@@ -1841,6 +2114,8 @@ function memoHTML(){
  ${row((r.finTotalYear?'مجموع لعام '+r.finTotalYear:'مجموع لعام —')+' (ملخص القوائم المالية)',r.finTotal==null?'غير محدد':sgn(r.finTotal)+' ريال ('+(r.finTotal>=0?'فائض بالموجب':'عجز بالسالب')+')',S('finTotal'))}
  ${row((r.finTotalPrevYear?'مجموع لعام '+r.finTotalPrevYear:'مجموع العام السابق')+' (ملخص القوائم المالية)',r.finTotalPrev==null?'غير محدد':sgn(r.finTotalPrev)+' ريال ('+(r.finTotalPrev>=0?'فائض بالموجب':'عجز بالسالب')+')',S('finTotalPrev'))}
  ${row('ديون على الجهة',F.debtsFlag.v==='يوجد'?'نعم — '+sar(r.debts):F.debtsFlag.v,S('debtsFlag'))}
+ ${F.condText.v?row('شروط المشروع من المستندات الداعمة',F.condText.v,S('condText')):''}
+ ${F.permitInfo.v?row('بيانات رخصة البناء',F.permitInfo.v,S('permitInfo')):''}
  </table>
  <h2>الشروط المقترحة</h2><ol>${(r.status==='grey'?[]:r.conds).map(c=>`<li>${esc(c)}</li>`).join('')||'<li>—</li>'}</ol>
  <h2>الملاحظات</h2><ul>${r.notes.map(c=>`<li>${esc(c)}</li>`).join('')||'<li>لا توجد</li>'}</ul>
