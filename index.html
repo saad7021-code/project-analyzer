@@ -201,7 +201,7 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
   <div class="filesHead"><h2>١. ملفات الجهة المتقدمة</h2>
    <div class="entityBox"><label for="entityTop">اسم الجهة</label>
     <input id="entityTop" type="text" placeholder="يُقرأ تلقائياً من نموذج طلب التمويل — اسم الجمعية" autocomplete="off">
-    <div class="entitySrc"><span class="hint">نسخة 2026-12-22ح</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
+    <div class="entitySrc"><span class="hint">نسخة 2026-12-22ط</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
     <button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من الرخصة وطلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>
     <div class="entityMatch" id="entityMatch" role="status"></div>
    </div>
@@ -392,6 +392,45 @@ const FIELDS=[
 const files={};SLOTS.forEach(s=>files[s.id]=[]);
 /* مربعات قُرئ ملفها في هذا التحليل: لا يعود الملف «ناقصاً» في التوصية بعد الحفظ أو التحديث وبياناته منعكسة */
 let seenSlots=new Set();
+/* حفظ تلقائي في متصفح أبو خالد نفسه: الملفات المرفوعة ونصها المقروء والبيانات والتعديلات اليدوية
+   تبقى بعد تحديث الصفحة أو تحديث النسخة، فلا يعيد رفع الملفات كل مرة. لا تخرج من جهازه. */
+const DRAFT_KEY='pa_draft_v1';
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify({F,seenSlots:[...seenSlots],approved,currentId,lastSaved}));}catch(e){}}
+function idb(){return new Promise((ok,no)=>{try{const r=indexedDB.open('pa-files',1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore('files',{keyPath:'key'});};
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}});}
+async function idbTx(mode,fn){const db=await idb();return new Promise((ok,no)=>{
+ const tx=db.transaction('files',mode),st=tx.objectStore('files');let out;
+ try{out=fn(st);}catch(e){no(e);return;}
+ tx.oncomplete=()=>ok(out&&out.result!==undefined?out.result:out);tx.onerror=()=>no(tx.error);});}
+const fileKey=(sid,name)=>sid+'|'+name;
+async function persistFile(f){if(!f||!f.file||f.ghost)return;try{
+ await idbTx('readwrite',st=>st.put({key:fileKey(f.sid,f.name),sid:f.sid,name:f.name,type:f.file.type||'',lastModified:f.file.lastModified||0,blob:f.file,pages:f.pages||null,kind:f.kind||null,sheets:f.sheets||null,ocrPages:f.ocrPages||null,ocrNote:f.ocrNote||null,ocrText:f.ocrText||null,err:f.err||null}));
+}catch(e){console.warn('persist',e);}}
+async function persistSlot(sid){try{const all=await idbTx('readonly',st=>st.getAll());
+ const keep=new Set(files[sid].filter(f=>!f.ghost).map(f=>fileKey(sid,f.name)));
+ await idbTx('readwrite',st=>{(all||[]).filter(r=>r.sid===sid&&!keep.has(r.key)).forEach(r=>st.delete(r.key));});
+ for(const f of files[sid])await persistFile(f);}catch(e){console.warn('persistSlot',e);}}
+async function clearPersisted(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+ try{await idbTx('readwrite',st=>st.clear());}catch(e){}}
+let restoredDraft=false;
+async function restoreDraft(){if(restoredDraft)return;restoredDraft=true;
+ let draft=null;try{draft=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');}catch(e){}
+ let recs=[];try{recs=await idbTx('readonly',st=>st.getAll())||[];}catch(e){}
+ if(!draft&&!recs.length)return;
+ if(draft&&draft.F){FIELDS.forEach(f=>{if(draft.F[f.id])F[f.id]=draft.F[f.id];});
+  seenSlots=new Set(draft.seenSlots||[]);approved=draft.approved||null;currentId=draft.currentId||null;lastSaved=draft.lastSaved||null;}
+ for(const r of recs){if(!files[r.sid])continue;
+  const file=new File([r.blob],r.name,{type:r.type||'',lastModified:r.lastModified||Date.now()});
+  files[r.sid].push({file,name:r.name,sid:r.sid,pages:r.pages||null,kind:r.kind||null,sheets:r.sheets||null,ocrPages:r.ocrPages||null,ocrNote:r.ocrNote||null,ocrText:r.ocrText||null,err:r.err||null});
+  seenSlots.add(r.sid);}
+ const needRead=SLOTS.some(sl=>files[sl.id].some(f=>!f.pages&&!f.err));
+ renderSlots();renderFields();evaluate();
+ if(needRead){await runAnalysis(false);}
+ else if(recs.length){try{extract();}catch(e){console.error(e);}renderSlots();renderFields();evaluate();}
+ $('prog').textContent='استُعيدت ملفاتك وبياناتك من آخر مرة ✓ لا حاجة لإعادة رفعها.';
+ saveDraft();
+}
 let F={};let approved=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -439,10 +478,10 @@ function renderSlots(){
 function addFiles(sid,list){
  const s=SLOTS.find(x=>x.id===sid);if(!s||!list||!list.length)return;const arr=[...list].map(file=>({file,name:file.name,sid}));
  files[sid]=s.multi?files[sid].concat(arr):arr.slice(0,1);seenSlots.add(sid);dirty=true;
- approved=null;renderSlots();runAnalysis(false);
+ approved=null;renderSlots();persistSlot(sid);runAnalysis(false);
 }
 $('slots').addEventListener('change',e=>{if(e.target.type==='file'){addFiles(e.target.id.slice(3),e.target.files);}});
-$('slots').addEventListener('click',e=>{const m=e.target.closest('[data-mv]');if(m){const[id,d]=m.dataset.mv.split(':');moveTile(id,+d,true);return;}const b=e.target.closest('[data-rm]');if(!b)return;const[s,i]=b.dataset.rm.split(':');files[s].splice(+i,1);renderSlots();});
+$('slots').addEventListener('click',e=>{const m=e.target.closest('[data-mv]');if(m){const[id,d]=m.dataset.mv.split(':');moveTile(id,+d,true);return;}const b=e.target.closest('[data-rm]');if(!b)return;const[s,i]=b.dataset.rm.split(':');files[s].splice(+i,1);if(!files[s].length)seenSlots.delete(s);persistSlot(s);renderSlots();try{extract();}catch(e){}renderFields();evaluate();saveDraft();});
 $('slots').addEventListener('keydown',e=>{const h=e.target.closest('[data-drag]');if(!h)return;if(e.key==='ArrowRight'){e.preventDefault();moveTile(h.dataset.drag,-1,false);$('slots').querySelector(`[data-drag="${h.dataset.drag}"]`).focus();}else if(e.key==='ArrowLeft'){e.preventDefault();moveTile(h.dataset.drag,1,false);$('slots').querySelector(`[data-drag="${h.dataset.drag}"]`).focus();}});
 let dragId=null;
 const dtTypes=e=>[...((e.dataTransfer&&e.dataTransfer.types)||[])];
@@ -2073,7 +2112,7 @@ function renderInsights(){
     :`<div class="s">${(files.feas.length||files.req.length)?(busy?'جارٍ قراءة الملفات…':'ينقص: '+(c.miss||[]).join('، ')+' — تُملأ تلقائياً من الملفات، ويمكن تعديلها في «البيانات المستخرجة».'):'تُحسب تلقائياً: مبلغ التمويل + مساهمة الجمعية مقابل تكلفة المشروع في دراسة الجدوى.'}</div>`+eqLine);
   ['feasValue','reqValue'].forEach(id=>{const e=$('c_'+id);if(!e)return;e.disabled=!!approved;if(document.activeElement!==e){const n=numV(id);e.value=n!=null?fmt(n):F[id].v||'';}});}
 }
-$('slots').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)return;const n=lat(e.target.value).replace(/[,،\s]/g,'');const m=lat(e.target.value).match(/-?\d[\d,،]*(?:\.\d+)?/);F[id]={v:n===''?'':!isNaN(+n)?String(+n):m?String(parseFloat(m[0].replace(/[,،]/g,''))):e.target.value,src:null,note:'',man:true};dirty=true;evaluate();renderInsights();});
+$('slots').addEventListener('input',e=>{const id=e.target.dataset.cf;if(!id)return;const n=lat(e.target.value).replace(/[,،\s]/g,'');const m=lat(e.target.value).match(/-?\d[\d,،]*(?:\.\d+)?/);F[id]={v:n===''?'':!isNaN(+n)?String(+n):m?String(parseFloat(m[0].replace(/[,،]/g,''))):e.target.value,src:null,note:'',man:true};dirty=true;saveDraft();evaluate();renderInsights();});
 $('slots').addEventListener('change',e=>{if(e.target.dataset.cf){renderFields();renderInsights();}});
 function compatHTML(){const c=COMPAT();const col=c.st==='ok'?'var(--g)':c.st==='bad'?'var(--r)':'var(--y)';/* نفس نتيجة مربع المقارنة أعلى الصفحة */
  return `<div class="fld"><div style="font-size:20px;font-weight:700;color:${col}">${esc(c.t)}</div><div class="hint">${esc(compatEq(c))}${c.b!=null?' مقابل تكلفة المشروع في دراسة الجدوى ('+fmt(c.b)+' ريال)':''}</div>${c.st==='bad'?`<div class="hint">الفرق: ${esc(fmt(Math.abs(c.d)))} ريال — تكلفة الدراسة ${c.d>0?'أعلى':'أقل'} من مبلغ التمويل + مساهمة الجمعية</div>`:''}${c.st==='na'?'<div class="hint">ينقص: '+esc((c.miss||[]).join('، '))+' — تُملأ تلقائياً من الملفات.</div>':''}</div>`;}
@@ -2091,7 +2130,7 @@ function renderEntityTop(){
 }
 document.addEventListener('input',e=>{
  if(e.target&&e.target.id==='entityTop'){
-  F.entity={v:e.target.value.trim(),src:null,note:'',man:true};dirty=true;evaluate();
+  F.entity={v:e.target.value.trim(),src:null,note:'',man:true};dirty=true;saveDraft();evaluate();
  }
 });
 document.addEventListener('change',e=>{
@@ -2180,6 +2219,7 @@ function applyManual(id,raw){
  F[id]={v,src:null,note:'',man:true};dirty=true;
  if(id==='licExp')deriveLic();
  if(['land','landYears','permit','permitInfo','govc','leased'].includes(id))syncCondSummary();
+ saveDraft();
 }
 $('groups').addEventListener('input',e=>{const id=e.target.dataset.f;if(!id)return;applyManual(id,e.target.value);
  try{evaluate();}catch(err){console.error(err);}try{renderInsights();}catch(err){console.error(err);}});
@@ -2386,14 +2426,14 @@ async function runAnalysis(full){
  do{again=false;
   const all=SLOTS.flatMap(s=>files[s.id].map(f=>{f.sid=s.id;return f;})).filter(f=>!f.ghost&&f.file&&(full||(!f.pages&&!f.err)));full=false;let i=0;
   all.forEach(f=>f.reading=true);renderSlots();
-  for(const f of all){i++;$('prog').textContent=`جارٍ قراءة ${i} من ${all.length}: ${f.name}`;await readFile(f,t=>$('prog').textContent=t,f.sid);f.reading=false;count++;if(f.err)bad++;renderSlots();}
+  for(const f of all){i++;$('prog').textContent=`جارٍ قراءة ${i} من ${all.length}: ${f.name}`;await readFile(f,t=>$('prog').textContent=t,f.sid);f.reading=false;count++;if(f.err)bad++;persistFile(f);renderSlots();}
  }while(again);
  dirty=true;approved=null;
  let exErr=null;try{extract();}catch(e){exErr=e;console.error(e);}
  try{renderFields();}catch(e){console.error(e);}
  try{evaluate();}catch(e){console.error(e);}
  $('prog').textContent=`اكتملت القراءة: ${count-bad} ملف مقروء`+(bad?`، و${bad} تعذّرت قراءته (موضّح في مربعه)`:'')+(exErr?' — حدث خطأ أثناء الاستخراج، صوّر هذه الرسالة لهمام.':'')+'. راجع البيانات أدناه.';
- busy=false;renderSlots();
+ busy=false;renderSlots();saveDraft();
 }
 $('analyze').addEventListener('click',async()=>{await runAnalysis(true);$('groups').scrollIntoView({behavior:'smooth',block:'start'});});
 $('resetOrder').addEventListener('click',()=>{order=[...DEF_ORDER];saveOrder();renderSlots();tileMsg('أُعيد الترتيب الافتراضي');});
@@ -2434,7 +2474,7 @@ function authErr(e){
  return M[c]||('تعذّر الدخول'+(c?' ('+c+')':'')+'.');
 }
 function clearState(){SLOTS.forEach(s=>files[s.id]=[]);seenSlots=new Set();blankF();approved=null;currentId=null;lastSaved=null;dirty=false;renderSlots();renderFields();evaluate();$('prog').textContent='';say('');}
-function newAnalysis(){clearState();show('an');}
+function newAnalysis(){clearState();clearPersisted();show('an');}
 function payload(){
  const fields={};FIELDS.forEach(f=>{const x=F[f.id];fields[f.id]={v:String(x.v??''),src:x.src??null,note:x.note||'',man:!!x.man,cands:f.id!=='entity'&&x.cands&&!x.man?x.cands:null};});
  const fl=[];SLOTS.forEach(s=>files[s.id].forEach(f=>fl.push({slot:s.id,slotName:s.name,name:f.name,err:f.err||null})));
@@ -2477,7 +2517,7 @@ function openAnalysis(id){
  FIELDS.forEach(f=>{const x=F[f.id];if(x&&x.src)SLOTS.forEach(sl=>{if(x.src.includes(sl.name))seenSlots.add(sl.id);});});
  if(numV('requested')!=null&&ownInfo().v!=null&&F.entity.v)seenSlots.add('req');
  approved=r.approved||null;currentId=id;lastSaved=tsStr(r.updatedAt);dirty=false;
- renderSlots();renderFields();evaluate();
+ renderSlots();renderFields();evaluate();saveDraft();
  $('prog').textContent='فُتح تحليل محفوظ. لإعادة قراءة ملف ارفعه من جديد في مربعه.';show('an');return true;
 }
 const leave=()=>!dirty||confirm('توجد تعديلات غير محفوظة. هل تتابع دون حفظها؟');
@@ -2510,7 +2550,7 @@ $('forgot').addEventListener('click',async()=>{
  catch(err){m.className='err';m.textContent=authErr(err);}
 });
 $('logout').addEventListener('click',async()=>{if(!leave())return;dirty=false;try{await signOut(auth);}catch(e){}});
-clearState();
+clearState();restoreDraft();
 onAuthStateChanged(auth,u=>{
  if(u){$('me').textContent=u.email||'';show('hist');loadHistory();}
  else{clearState();allRows=[];$('hlist').innerHTML='';$('hq').value='';$('me').textContent='';show('login');}
