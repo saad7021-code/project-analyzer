@@ -201,7 +201,7 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
   <div class="filesHead"><h2>١. ملفات الجهة المتقدمة</h2>
    <div class="entityBox"><label for="entityTop">اسم الجهة</label>
     <input id="entityTop" type="text" placeholder="يُقرأ تلقائياً من نموذج طلب التمويل — اسم الجمعية" autocomplete="off">
-    <div class="entitySrc"><span class="hint">نسخة 2026-12-22ز</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
+    <div class="entitySrc"><span class="hint">نسخة 2026-12-22ح</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
     <button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من الرخصة وطلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>
     <div class="entityMatch" id="entityMatch" role="status"></div>
    </div>
@@ -390,6 +390,8 @@ const FIELDS=[
  {g:'توافق دراسة الجدوى مع طلب التمويل',id:'feasValue',l:'تكلفة المشروع الإجمالية في دراسة الجدوى (ريال)',t:'num'}
 ];
 const files={};SLOTS.forEach(s=>files[s.id]=[]);
+/* مربعات قُرئ ملفها في هذا التحليل: لا يعود الملف «ناقصاً» في التوصية بعد الحفظ أو التحديث وبياناته منعكسة */
+let seenSlots=new Set();
 let F={};let approved=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -413,7 +415,7 @@ function tileMsg(t){const m=$('orderMsg');if(m)m.textContent=t;}
 function mover(id){const i=order.indexOf(id);return `<div class="tmove"><span class="hdl" role="button" tabindex="0" draggable="true" data-drag="${id}" aria-label="اسحب لتغيير مكان مربع ${esc(TILE_NAME[id])}، أو استخدم مفتاحي الأسهم" title="اسحب لنقل المربع">⠿</span><button type="button" data-mv="${id}:-1" ${i===0?'disabled':''} aria-label="نقل مربع ${esc(TILE_NAME[id])} لليمين" title="نقل لليمين">→</button><button type="button" data-mv="${id}:1" ${i===order.length-1?'disabled':''} aria-label="نقل مربع ${esc(TILE_NAME[id])} لليسار" title="نقل لليسار">←</button></div>`;}
 function slotTile(s){return `<div class="tile ${files[s.id].length?'has':''} ${s.id==='req'?'wide':''}" data-s="${s.id}">${mover(s.id)}
   <div class="thead"><h3>${s.icon} ${esc(s.name)}</h3><span class="tag ${s.ess?'ess':''}">${s.ess?'أساسي':'اختياري'}${s.multi?' · يقبل عدة ملفات':''}</span></div>
-  <label class="pick" for="in_${s.id}">${files[s.id].length?'إضافة/استبدال ملف':'اختر ملفاً أو اسحبه هنا'}</label>
+  <label class="pick" for="in_${s.id}">${files[s.id].length?'إضافة/استبدال ملف':seenSlots.has(s.id)?'قُرئ ملفه وبياناته منعكسة في التقرير ✓ — ارفعه من جديد لإعادة قراءته':'اختر ملفاً أو اسحبه هنا'}</label>
   <input type="file" id="in_${s.id}" ${s.multi?'multiple':''} accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,image/*">
   <ul class="flist">${files[s.id].map((f,i)=>`<li><div><div class="nm">${esc(f.name)}</div><div class="st ${f.err?'bad':f.pages?'ok':''}">${esc(f.ghost?('من تحليل محفوظ — الملف الأصلي غير مخزّن'+(f.err?' · '+f.err:'')):f.err?f.err:f.pages?('قُرئ ✓ '+(f.pages.length>1?f.pages.length+' صفحات':'')+(f.ocrPages?` · قراءة ضوئية لـ ${f.ocrPages.length} صفحة — راجع الأرقام`:'')+(f.ocrNote?' · '+f.ocrNote:'')):f.reading?'جارٍ القراءة…':'لم يُقرأ بعد')}</div></div><div class="fbtns"><button class="opn" data-view="${s.id}:${i}" aria-label="فتح ${esc(f.name)}" title="${f.file?'معاينة الملف للتحقق منه':'الملف الأصلي غير مخزّن — ارفعه من جديد لمعاينته'}">فتح</button><button data-rm="${s.id}:${i}" aria-label="حذف">حذف</button></div></li>`).join('')}</ul>
   ${INS_SLOTS.includes(s.id)?`<div class="ins" id="ins_${s.id}" aria-live="polite"></div>`:''}
@@ -436,7 +438,7 @@ function renderSlots(){
 }
 function addFiles(sid,list){
  const s=SLOTS.find(x=>x.id===sid);if(!s||!list||!list.length)return;const arr=[...list].map(file=>({file,name:file.name,sid}));
- files[sid]=s.multi?files[sid].concat(arr):arr.slice(0,1);dirty=true;
+ files[sid]=s.multi?files[sid].concat(arr):arr.slice(0,1);seenSlots.add(sid);dirty=true;
  approved=null;renderSlots();runAnalysis(false);
 }
 $('slots').addEventListener('change',e=>{if(e.target.type==='file'){addFiles(e.target.id.slice(3),e.target.files);}});
@@ -2197,7 +2199,14 @@ function evaluate(){
  const pt=F.ptype.v,lic=F.licStatus.v;
  // المستندات الناقصة
  const missing=[];const essMissing=[];
- SLOTS.filter(s=>s.ess).forEach(s=>{if(!files[s.id].length){missing.push(s.name);essMissing.push(s.name);}});
+ /* المستند الأساسي لا يُعدّ ناقصاً إذا قُرئ ملفه أو انعكست بياناته في التقرير (بعد حفظ/تحديث لا تُخزّن الملفات نفسها) */
+ const slotSeen=id=>files[id].length>0||seenSlots.has(id)
+  ||FIELDS.some(f=>F[f.id]&&F[f.id].src&&F[f.id].src.includes(SLOTNAME[id]))
+  ||(id==='req'&&numV('requested')!=null&&ownInfo().v!=null&&!!F.entity.v)
+  ||(id==='feas'&&numV('feasValue')!=null&&numV('income')!=null)
+  ||(id==='lic'&&(!!F.licExp.v||!!F.licNo.v))
+  ||(id==='fin'&&numV('finTotal')!=null);
+ SLOTS.filter(s=>s.ess).forEach(s=>{if(!slotSeen(s.id)){missing.push(s.name);essMissing.push(s.name);}});
  const unread=[];SLOTS.forEach(s=>files[s.id].forEach(f=>{if(f.err)unread.push(`${s.name}: ${f.name} — ${f.err}`);}));
  if(pt==='بناء'){if(F.permit.v!=='سارية'){missing.push('رخصة بناء سارية وواضحة');essMissing.push('رخصة البناء');}
   if(F.land.v===U){missing.push('صك ملكية الأرض أو عقد استئجارها');essMissing.push('مستند ملكية/استئجار الأرض');}
@@ -2424,7 +2433,7 @@ function authErr(e){
  const M={'auth/invalid-credential':'البريد أو كلمة المرور غير صحيحة.','auth/wrong-password':'البريد أو كلمة المرور غير صحيحة.','auth/user-not-found':'البريد أو كلمة المرور غير صحيحة.','auth/invalid-email':'صيغة البريد الإلكتروني غير صحيحة.','auth/too-many-requests':'محاولات كثيرة — انتظر قليلاً ثم أعد المحاولة.','auth/network-request-failed':'تعذّر الاتصال — تحقق من الإنترنت.','auth/user-disabled':'هذا الحساب موقوف.','auth/operation-not-allowed':'الدخول بالبريد وكلمة المرور غير مفعّل في Firebase.','auth/missing-email':'اكتب بريدك أولاً.'};
  return M[c]||('تعذّر الدخول'+(c?' ('+c+')':'')+'.');
 }
-function clearState(){SLOTS.forEach(s=>files[s.id]=[]);blankF();approved=null;currentId=null;lastSaved=null;dirty=false;renderSlots();renderFields();evaluate();$('prog').textContent='';say('');}
+function clearState(){SLOTS.forEach(s=>files[s.id]=[]);seenSlots=new Set();blankF();approved=null;currentId=null;lastSaved=null;dirty=false;renderSlots();renderFields();evaluate();$('prog').textContent='';say('');}
 function newAnalysis(){clearState();show('an');}
 function payload(){
  const fields={};FIELDS.forEach(f=>{const x=F[f.id];fields[f.id]={v:String(x.v??''),src:x.src??null,note:x.note||'',man:!!x.man,cands:f.id!=='entity'&&x.cands&&!x.man?x.cands:null};});
@@ -2432,7 +2441,7 @@ function payload(){
  const r=R;
  const d={entity:F.entity.v||'',entityNorm:AR(F.entity.v),kind:F.kind.v,reqDate:F.reqDate.v||'',ptype:F.ptype.v,fields,
   numbers:{value:r.value,pct:r.pct,years:r.years,financing:r.fin,installment:r.inst,income:r.income,otherIncome:r.other,coverageIncome:r.covIncome,margin:r.margin,coverage:r.cov,finTotal:r.finTotal,finTotalYear:r.finTotalYear,finTotalPrev:r.finTotalPrev,finTotalPrevYear:r.finTotalPrevYear,debts:r.debts,requested:r.req,ownContribution:ownInfo().v,breakEven:r.be?{occupancy:r.be.occ,maxVacancy:r.be.vac}:null},
-  recommendation:{status:r.status,label:RECO[r.status],reasons:r.why||[]},conditions:r.status==='grey'?[]:r.conds,notes:r.notes,missingDocs:r.missing,files:fl,approved:approved||null};
+  recommendation:{status:r.status,label:RECO[r.status],reasons:r.why||[]},conditions:r.status==='grey'?[]:r.conds,notes:r.notes,missingDocs:r.missing,files:fl,seenSlots:[...seenSlots],approved:approved||null};
  return JSON.parse(JSON.stringify(d,(k,v)=>typeof v==='number'&&!isFinite(v)?null:v===undefined?null:v));
 }
 async function saveAnalysis(){
@@ -2462,6 +2471,11 @@ function openAnalysis(id){
  clearState();
  FIELDS.forEach(f=>{const x=r.fields&&r.fields[f.id];if(x)F[f.id]={v:String(x.v??''),src:x.src??null,note:x.note||'',man:!!x.man,saved:true,...(f.id!=='entity'&&x.cands?{cands:x.cands}:{})};});
  (r.files||[]).forEach(f=>{if(files[f.slot])files[f.slot].push({name:f.name,ghost:true,err:f.err||null});});
+ seenSlots=new Set(r.seenSlots||[]);
+ SLOTS.forEach(sl=>{if(files[sl.id].length)seenSlots.add(sl.id);});
+ /* تحليل محفوظ قديم بلا قائمة ملفات للمربع وبياناته منعكسة: يُعاد المربع «مقروءاً» لا ناقصاً */
+ FIELDS.forEach(f=>{const x=F[f.id];if(x&&x.src)SLOTS.forEach(sl=>{if(x.src.includes(sl.name))seenSlots.add(sl.id);});});
+ if(numV('requested')!=null&&ownInfo().v!=null&&F.entity.v)seenSlots.add('req');
  approved=r.approved||null;currentId=id;lastSaved=tsStr(r.updatedAt);dirty=false;
  renderSlots();renderFields();evaluate();
  $('prog').textContent='فُتح تحليل محفوظ. لإعادة قراءة ملف ارفعه من جديد في مربعه.';show('an');return true;
