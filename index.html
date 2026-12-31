@@ -202,7 +202,7 @@ nav.top .me{margin-inline-start:auto;color:var(--mute);font-size:14px;overflow-w
   <div class="filesHead"><h2>١. ملفات الجهة المتقدمة</h2>
    <div class="entityBox"><label for="entityTop">اسم الجهة</label>
     <input id="entityTop" type="text" placeholder="يُقرأ تلقائياً من نموذج طلب التمويل — اسم الجمعية" autocomplete="off">
-    <div class="entitySrc"><span class="hint">نسخة 2026-12-31أ</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
+    <div class="entitySrc"><span class="hint">نسخة 2026-12-31ب</span><span id="entityTopSrc">الخطوة الأولى: ارفع نموذج طلب التمويل فيُقرأ اسم الجمعية هنا، ويُطابَق مع الرخصة</span>
     <button type="button" class="btn2" id="copyReqP1">نسخ نص أول صفحة من الرخصة وطلب التمويل</button> <span class="hint" id="copyReqMsg"></span></div>
     <div class="entityMatch" id="entityMatch" role="status"></div>
    </div>
@@ -443,7 +443,7 @@ function blankF(){F={};FIELDS.forEach(f=>F[f.id]={v:f.def!=null?String(f.def):(f
 blankF();
 /* حقول كانت تُدخل يدوياً لعطل الاستخراج: عند استبدال نموذج الطلب أو فتح مسودة قديمة
    تُرفع عنها صفة اليدوي ليعاد استخراجها من الملف الجديد، وتبقى قيمتها احتياطاً إن لم تُقرأ */
-const REEXTRACT_FIELDS=['ptype','land','permit','permitInfo','reqValue'];
+const REEXTRACT_FIELDS=['ptype','reqDate','land','permit','permitInfo','reqValue'];
 function clearManualForReextract(){for(const id of REEXTRACT_FIELDS){const x=F[id];if(x&&x.man&&x.v&&x.v!==U)F[id]={v:x.v,src:'إدخال يدوي سابق — أعيد استخراجها من الملف',note:x.note||'',man:false};else if(x&&x.man)F[id]={...x,man:false};}}
 
 /* ---------- مربعات الرفع ---------- */
@@ -1622,10 +1622,10 @@ const MGMT=/إدارة\s*(?:ال)?(?:أملاك|املاك)|(?:إدارة|تشغ
 
 /* خانات الاختيار في النماذج: العلامة (☑/✓/×) بجانب الخيار هي القيمة، لا أقرب خيار للعنوان.
    النموذج الأول كانت قيمته مفردة بجانب العنوان فنجح، والثاني خيارات متعددة معلّمة فأخطأ. */
-const MARK='(?:☑|☒|✓|✔|√|×|✗|\\[\\s*[xX✓]\\s*\\]|\\(\\s*[xX✓]\\s*\\))';
+const MARK='(?:☑|☒|✓|✔|√|×|✗|●|◉|⬤|■|⬛|▣|◆|\\uF0FE|\\uF0A7|\\[\\s*[xX✓]\\s*\\]|\\(\\s*[xX✓]\\s*\\))';
 function markedOption(slots,labelRe,options){
  for(const sid of slots)for(const w of walk([sid])){
-  const span=[w.i,w.i+1].filter(k=>w.ls[k]).map(k=>w.ls[k].text).join(' ');
+  const span=[w.i-1,w.i,w.i+1,w.i+2,w.i+3].filter(k=>w.ls[k]).map(k=>w.ls[k].text).join(' ');
   const nt=norm1(span).replace(/\|/g,' ');
   if(labelRe&&!testN(labelRe,span))continue;
   for(const [re,v] of options){
@@ -1637,8 +1637,8 @@ function markedOption(slots,labelRe,options){
  return null;
 }
 function ptypeMarked(){
- return markedOption(['req','feas'],/نوع\s*(?:ال)?مشروع|طبيعة\s*(?:ال)?مشروع/,
-  [[/بناء|انشاء|تشييد/,'بناء'],[/شراء|تملك|استحواذ/,'شراء'],[/اسناد\s*(?:ال)?حكومي|اسناد/,'إسناد حكومي']]);
+ return markedOption(['req','feas','sup'],/نوع\s*(?:ال)?مشروع|طبيعة\s*(?:ال)?مشروع|تصنيف\s*(?:ال)?مشروع|(?:ال)?غرض\s*من\s*(?:ال)?(?:تمويل|قرض)|نوع\s*(?:ال)?(?:تمويل|مسار)|Project\s*Type/i,
+  [[/بناء|انشاء|تشييد|Construction/i,'بناء'],[/شراء|تملك|استحواذ|Purchase/i,'شراء'],[/اسناد\s*(?:ال)?حكومي|اسناد|Government/i,'إسناد حكومي']]);
 }
 /* ملكية الأرض من خانتها في نموذج الطلب أولاً: قيمة مفردة أو خيار معلّم، لا عنوان الخانة وحده */
 function landFromLabel(){
@@ -1681,7 +1681,7 @@ function ptypeNearLabel(slots){
  let best=null;
  for(const sid of slots)for(const toks of slotTokens(sid)){
   for(let i=0;i<toks.length-1;i++){
-   if(!(((toks[i].n==='نوع'||toks[i].n==='طبيعه')&&(toks[i+1].n==='المشروع'||toks[i+1].n==='مشروع'))||((toks[i].n==='المشروع'||toks[i].n==='مشروع')&&(toks[i+1].n==='نوع'))))continue;
+   if(!(((toks[i].n==='نوع'||toks[i].n==='طبيعه'||toks[i].n==='تصنيف')&&(toks[i+1].n==='المشروع'||toks[i+1].n==='مشروع'))||((toks[i].n==='المشروع'||toks[i].n==='مشروع')&&(toks[i+1].n==='نوع'))||(toks[i].n==='الغرض'&&toks[i+1].n==='من')))continue;
    const near=new Set();
    for(let d=1;d<=24;d++)for(const j of [i+1+d,i-d]){
     const t=toks[j];if(!t)continue;
@@ -1702,9 +1702,9 @@ function ptypeLineScan(){
  let best=null;
  for(const sid of ['req','feas'])for(const w of walk([sid])){
   if(w.p>3)continue;
-  const span=[w.i-1,w.i,w.i+1,w.i+2].filter(k=>w.ls[k]);
+  const span=[w.i-2,w.i-1,w.i,w.i+1,w.i+2,w.i+3].filter(k=>w.ls[k]);
   const txt=span.map(k=>w.ls[k].text).join(' | ');const nt=norm1(txt).replace(/\|/g,' ');
-  if(!/نوع\s*(?:ال)?مشروع|(?:ال)?مشروع\s*نوع/.test(nt))continue;
+  if(!/نوع\s*(?:ال)?مشروع|طبيعه\s*(?:ال)?مشروع|تصنيف\s*(?:ال)?مشروع|(?:ال)?مشروع\s*نوع|غرض\s*من\s*(?:ال)?(?:تمويل|قرض)/.test(nt))continue;
   const clean=nt.replace(/رخصه\s*(?:ال)?بناء/g,' ').replace(/طبيعه\s*(?:ال)?مشروع\s*(?:ال)?(?:سكني|تجاري|استثماري)/g,' ');
   const hits=[['بناء',/بناء|انشاء|تشييد/],['شراء',/شراء|تملك|استحواذ/],['إسناد حكومي',/اسناد\s*(?:ال)?حكومي|اسناد/]].filter(([,re])=>re.test(clean));
   if(hits.length!==1)continue;
@@ -1712,6 +1712,43 @@ function ptypeLineScan(){
   if(!best||score>best.score)best={v:hits[0][0],src:srcOf(w)+' · خانة نوع المشروع',score};
  }
  return best;
+}
+
+/* تشخيص غياب الحقل: هل نموذج الطلب غير مرفوع، أم مرفوع غير مقروء، أم مقروء وخانته لم تُقرأ؟ */
+function reqSlotNote(label){
+ const fs=files.req||[];
+ if(!fs.length)return `لم يُرفع نموذج طلب التمويل في هذا التحليل، فلم يُستخرج ${label} منه — ارفعه في مربعه`;
+ if(!fs.some(f=>f.pages))return `نموذج طلب التمويل مرفوع لكنه غير مقروء${fs.some(f=>f.ghost)?' (الملف الأصلي غير مخزّن في هذا التحليل)':''}، فلم يُستخرج ${label} منه — أعد رفعه`;
+ return `قُرئ نموذج طلب التمويل ولم تُقرأ خانة ${label} منه — تحقق منها أو أدخلها يدوياً`;
+}
+/* نوع المشروع من عبارة صريحة في النص لا من قائمة خيارات: «مشروع بناء»، «الغرض من التمويل إنشاء مبنى»،
+   «المشروع عبارة عن شراء»... يُبحث في النموذج ثم الدراسة ثم الداعمة، فلا يحجب تعذّر خانة النموذج قيمة الدراسة الصريحة */
+function ptypeExplicit(){
+ const PATS=[
+  [/(?:مشروع|المشروع)\s+(?:عباره\s+عن\s+)?(?:بناء|انشاء|تشييد)(?![\u0621-\u064A])|(?:غرض|هدف)\s*(?:من\s*)?(?:ال)?(?:تمويل|قرض)[^.\n]{0,40}?(?:بناء|انشاء|تشييد)\s+(?:مبني|منشاه|مقر|وقف|مشروع)|(?:تمويل|قرض)\s+(?:ل|من\s*اجل\s+)(?:بناء|انشاء|تشييد)(?![\u0621-\u064A])|construction\s+project|project\s+to\s+construct/i,'بناء'],
+  [/(?:مشروع|المشروع)\s+(?:عباره\s+عن\s+)?(?:شراء|تملك|استحواذ)(?![\u0621-\u064A])|(?:غرض|هدف)\s*(?:من\s*)?(?:ال)?(?:تمويل|قرض)[^.\n]{0,40}?(?:شراء|تملك|استحواذ)\s+(?:مبني|عقار|منشاه|مقر)|(?:تمويل|قرض)\s+(?:ل|من\s*اجل\s+)(?:شراء|تملك|استحواذ)(?![\u0621-\u064A])|purchase\s+project|project\s+to\s+(?:purchase|acquire)/i,'شراء'],
+  [/(?:مشروع|المشروع)\s+(?:عباره\s+عن\s+)?اسناد\s*(?:ال)?حكومي|(?:غرض|هدف)\s*(?:من\s*)?(?:ال)?(?:تمويل|قرض)[^.\n]{0,40}?اسناد\s*(?:ال)?حكومي|government\s+(?:assignment|contract)\s+project/i,'إسناد حكومي']];
+ for(const sid of ['req','feas','sup']){
+  const hits=new Map();
+  for(const w of walk([sid])){
+   const nt=norm1(w.line+' '+((w.ls[w.i+1]||{}).text||'')).replace(/\|/g,' ');
+   if(/رخصه\s*(?:ال)?بناء|تكلفه\s*(?:ال)?بناء|اعمال\s*(?:ال)?بناء/.test(nt)&&!/مشروع\s+(?:بناء|انشاء|تشييد)/.test(nt))continue;
+   if(/(?:نوع|طبيعه|تصنيف)\s*(?:ال)?مشروع/.test(nt)&&ptypeOf(nt).length>1)continue; /* قائمة خيارات لا عبارة صريحة */
+   for(const [re,v] of PATS)if(re.test(nt)&&!hits.has(v))hits.set(v,{v,src:srcOf(w)+' · عبارة صريحة في '+SLOTNAME[sid]});
+  }
+  if(hits.size===1)return [...hits.values()][0];
+ }
+ return null;
+}
+function ptypeOptionsUnmarked(){
+ for(const sid of ['req','feas'])for(const w of walk([sid])){
+  const span=[w.i-1,w.i,w.i+1,w.i+2,w.i+3,w.i+4].filter(k=>w.ls[k]).map(k=>w.ls[k].text).join(' ');
+  const nt=norm1(span).replace(/\|/g,' ');
+  if(!/نوع\s*(?:ال)?مشروع|طبيعه\s*(?:ال)?مشروع|تصنيف\s*(?:ال)?مشروع/.test(nt))continue;
+  const found=['بناء','شراء','إسناد حكومي'].filter(v=>ptypeOf(span).includes(v));
+  if(found.length>1)return true;
+ }
+ return false;
 }
 /* احتياط دراسة الجدوى: أكبر مبلغ إجمالي مذكور بجانب إجمالي/المبلغ الإجمالي هو تكلفة المشروع،
    ما لم يساوِ التمويل أو المساهمة أو يكن دخلاً/إيراداً/قسطاً */
@@ -1784,58 +1821,86 @@ function extract(){
  else if([...walk(['req'])].some(w=>w.p<=2&&/اسم\s*(?:ال)?جمعيه/.test(norm1(w.line))))setF('kind','جمعية أهلية','نموذج طلب التمويل','من عنوان «اسم الجمعية» في النموذج');
  else setF('kind',null);
  }
- // تاريخ الطلب: كل صفحات النموذج، بما فيها جدول التوقيع والترويسة والتذييل
+ // تاريخ الطلب: كل صفحات النموذج، بما فيها جدول التوقيع والترويسة والتذييل، وبصيغه الحقيقية:
+ // مقسماً على خلايا (15 | 03 | 1447) أو أسطر، وبأسماء الشهور، وبعناوين خانات مختلفة،
+ // وعند تعذر خانة النموذج يُقبل تاريخ صريح العنوان في الدراسة/الداعمة مع بيان مصدره
  {
-  const datesInLine=line=>{const out=[];const src=norm1(lat(line));
-   const re=new RegExp(DATE_RE.source,'g');let m;
-   while((m=re.exec(src))){let a=+m[1],b=+m[2],c=+m[3],y,mo,d;
-    if(m[1].length===4){y=a;mo=b;d=c;}else if(m[3].length===4){y=c;mo=b;d=a;}else continue;
-    if(mo<1||mo>12||d<1||d>31)continue;
-    out.push({v:`${y}/${pad2(mo)}/${pad2(d)}${y>=1300&&y<=1500?' هـ':' م'}`,y,idx:m.index});}
-   const mre=new RegExp(normSrc(MON_RE.source),'g');
-   while((m=mre.exec(src))){const moC=MONTHS[Object.keys(MONTHS).find(k=>norm1(k)===m[2])];if(!moC)continue;
-    const y=+m[3];out.push({v:`${y}/${pad2(moC[0])}/${pad2(+m[1])}${moC[1]==='h'||(y>=1300&&y<=1500)?' هـ':' م'}`,y,idx:m.index});}
+  const ENMON={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12,jan:1,feb:2,mar:3,apr:4,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+  const datesInText=(text,ctx)=>{
+   const out=[];const src=norm1(lat(text)).replace(/\|/g,' ');
+   const push=(y,mo,d)=>{if(mo<1||mo>12||d<1||d>31)return;
+    if(!((y>=1440&&y<=1455)||(y>=2020&&y<=2030)))return;
+    if(!out.some(o=>o.v===`${y}/${pad2(mo)}/${pad2(d)}${y>=1300&&y<=1500?' هـ':' م'}`))
+     out.push({v:`${y}/${pad2(mo)}/${pad2(d)}${y>=1300&&y<=1500?' هـ':' م'}`,y});};
+   let m;
+   const re=/(?:^|[^\d])(\d{1,4})\s*(?:[\/\-._]\s*|\s+)(\d{1,2})\s*(?:[\/\-._]\s*|\s+)(\d{1,4})(?!\d)/g;
+   while((m=re.exec(src))){
+    let a=+m[1],b=+m[2],c=+m[3];
+    if(m[1].length===4)push(a,b,c);
+    else if(m[3].length===4)push(c,b,a);
+    else if(m[3].length===2&&/هجري|\d\s*ه(?:\s|$)/.test(ctx)&&c>=40&&c<=55)push(1400+c,b,a);
+    else if(m[3].length===2&&/ميلادي|م(?![\u0621-\u064A])/.test(ctx)&&c>=20&&c<=30)push(2000+c,b,a);
+   }
+   const compact=/\b(14\d{2}|20\d{2})(0[1-9]|1[0-2])([0-3]\d)\b/g;
+   while((m=compact.exec(src)))push(+m[1],+m[2],+m[3]);
+   const mre=new RegExp('(\\d{1,2})\\s*(?:من\\s*)?('+Object.keys(MONTHS).sort((a,b)=>b.length-a.length).map(k=>norm1(k)).join('|')+')\\s*(?:لعام|عام|سنه|هجريه?|ميلاديه?)?\\s*(\\d{4})','g');
+   while((m=mre.exec(src))){
+    const key=Object.keys(MONTHS).find(k=>norm1(k)===m[2]);if(!key)continue;
+    push(+m[3],MONTHS[key][0],+m[1]);
+   }
+   const en1=/\b(\d{1,2})(?:st|nd|rd|th)?\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s*,?\s*(\d{4})\b/gi;
+   while((m=en1.exec(src)))push(+m[3],ENMON[m[2].toLowerCase()],+m[1]);
+   const en2=/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*,?\s*(\d{4})\b/gi;
+   while((m=en2.exec(src)))push(+m[3],ENMON[m[1].toLowerCase()],+m[2]);
    return out;};
+  const LABEL=/تاريخ\s*(?:تقديم\s*)?(?:ال)?طلب|تاريخ\s*(?:ال)?تقديم|تقديم\s*(?:ال)?طلب|تاريخ\s*(?:تحرير|اعداد|اصدار|ارسال)\s*(?:ال)?(?:طلب|نموذج|خطاب)|تاريخ\s*(?:ال)?(?:نموذج|خطاب\s*(?:ال)?طلب)|application\s*date|date\s*of\s*application|submission\s*date/i;
   const cands=[];
-  for(const w of walk(['req'])){
-   const ds=datesInLine(w.line);if(!ds.length)continue;
+  for(const sid of ['req','feas','sup'])for(const w of walk([sid])){
+   const windows=[w.line,[w.i,w.i+1].filter(k=>w.ls[k]).map(k=>w.ls[k].text).join(' '),[w.i-1,w.i,w.i+1].filter(k=>w.ls[k]).map(k=>w.ls[k].text).join(' ')];
    const ctx=[-3,-2,-1,0,1,2,3].map(k=>(w.ls[w.i+k]||{}).text||'').join(' ');
-   const nctx=norm1(ctx),nline=norm1(w.line);
-   const total=w.ls.length;
-   for(const d of ds){
-    if(!((d.y>=1442&&d.y<=1452)||(d.y>=2023&&d.y<=2028)))continue;
-    const around=nline.slice(Math.max(0,d.idx-45),d.idx+30);
-    if(/تاسيس|ميلاد|انتهاء|اصدار|تسجيل/.test(around)&&!/طلب|توقيع|تحرير/.test(around))continue;
-    let score=0;
-    if(/تاريخ\s*(?:تقديم\s*)?(?:ال)?طلب|تاريخ\s*(?:ال)?تقديم|تقديم\s*(?:ال)?طلب/.test(nctx))score+=110;
-    if(/حرر\s*في|تحريرا?\s*في|بتاريخ/.test(nctx))score+=85;
-    if(/توقيع|المنصب/.test(nctx))score+=65;
+   const nctx=norm1(ctx).replace(/\|/g,' '),nline=norm1(w.line).replace(/\|/g,' ');
+   const seen=new Set();
+   for(const win of windows)for(const d of datesInText(win,nctx)){
+    if(seen.has(d.v))continue;seen.add(d.v);
+    const nwin=norm1(win).replace(/\|/g,' ');
+    const explicit=LABEL.test(nwin)||LABEL.test(nctx);
+    if(sid!=='req'&&!explicit)continue; /* خارج النموذج لا يُقبل إلا تاريخ معنون صراحة بتاريخ الطلب */
+    if(/تاسيس|ميلاد|انتهاء|تسجيل|رخصه|ترخيص|صك|عقد\s*(?:ايجار|استئجار)|دراسه\s*(?:ال)?جدوي/.test(nwin)&&!LABEL.test(nwin))continue;
+    if(/اصدار/.test(nwin)&&!/طلب|نموذج|خطاب/.test(nwin))continue;
+    let score=sid==='req'?0:-15;
+    if(explicit)score+=120;
+    if(/حرر\s*في|تحريرا?\s*في|بتاريخ|في\s*يوم/.test(nctx))score+=85;
+    if(/توقيع|المنصب|مقدم\s*(?:ال)?طلب|رئيس\s*(?:ال)?مجلس/.test(nctx))score+=65;
+    const total=w.ls.length;
     if(w.i<3||w.i>=total-3)score+=45;
-    if(/تاريخ/.test(nline)&&!/تاسيس|انتهاء|اصدار|ميلاد/.test(nline))score+=35;
-    if(nline.replace(/[\d\/\-.هـم\s:：|]/g,'').length<4)score+=20;
+    if(/تاريخ|date/i.test(nwin))score+=50;
+    if(nwin.replace(/[\d\/\-.هـم\s:：]/g,'').length<4)score+=20;
     score+=Math.min(w.p,5)*2;
-    cands.push({v:d.v,src:srcOf(w),score});
+    cands.push({v:d.v,src:srcOf(w)+(sid!=='req'?' · تاريخ معنون في '+SLOTNAME[sid]:''),score});
    }
   }
   cands.sort((a,b)=>b.score-a.score);
   const best=cands[0];
-  if(best&&best.score>=45)setF('reqDate',best.v,best.src);
-  else setF('reqDate',null,null,'لم يُعثر عليه');
+  const top=best?[...new Map(cands.filter(c=>best.score-c.score<=5).map(c=>[c.v,c])).values()]:[];
+  if(best&&best.score>=45&&top.length>1)setC('reqDate',top,'وُجد أكثر من تاريخ محتمل للطلب — اختر الصحيح');
+  else if(best&&best.score>=45)setF('reqDate',best.v,best.src);
+  else setF('reqDate',null,null,reqSlotNote('تاريخ الطلب'));
  }
  // الرخصة: الرقم كما كان، والانتهاء من ملف الرخصة فقط
  const ln=findText(['lic'],/رقم\s*(?:ال)?(?:ترخيص|تسجيل|رخصة|سجل|الشهادة)\s*[:：\-]?\s*/);
  if(ln){const mm=lat(ln.w.line.slice(ln.m.index+ln.m[0].length)+' '+ln.w.next).match(/\d[\d\-\/]{2,}/);setF('licNo',mm&&mm[0],ln.src);}else setF('licNo',null);
  setC('licExp',collect(['lic'],LICEXP_T,dateIn));
  // نوع المشروع من نموذج الطلب
- const ptNear=ptypeMarked()||ptypeNearLabel(['req','feas'])||ptypeLineScan();
+ const ptNear=ptypeMarked()||ptypeNearLabel(['req','feas'])||ptypeLineScan()||ptypeExplicit();
  let pl=collect(['req'],[PTYPE_L],s=>{const t=ptypeOf(s);return t.length===1?t[0]:null;});if(!pl.length)pl=collect(['feas'],[PTYPE_L],s=>{const t=ptypeOf(s);return t.length===1?t[0]:null;});
  if(ptNear)setF('ptype',ptNear.v,ptNear.src);
  else if(pl.length)setC('ptype',pl);
  else{const c={'بناء':0,'شراء':0,'إسناد حكومي':0};for(const w of walk(READ('req')?['req']:['feas']))ptypeOf(w.line).forEach(t=>c[t]++);
   const found=Object.entries(c).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   if(found.length===1)setF('ptype',found[0][0],READ('req')?'نموذج طلب التمويل':'دراسة الجدوى','مذكور في نص الملف — تحقق منه');
-  else if(found.length>1)setC('ptype',found.map(([t,n])=>({v:t,src:`نموذج طلب التمويل — ذُكرت ${n} مرة`})));
-  else setF('ptype',null);}
+  else if(found.length>1)setC('ptype',found.map(([t,n])=>({v:t,src:`نموذج طلب التمويل — ذُكرت ${n} مرة`})),
+   ptypeOptionsUnmarked()?'وُجدت خيارات نوع المشروع بلا علامة اختيار مقروءة في النص — اختر المعلّمة في النموذج':reqSlotNote('نوع المشروع'));
+  else setF('ptype',null,null,ptypeOptionsUnmarked()?'وُجدت خيارات نوع المشروع بلا علامة اختيار مقروءة في النص — اختر المعلّمة في النموذج':reqSlotNote('نوع المشروع'));}
  // تكلفة المشروع الإجمالية: من الطلب، وقيمة الدراسة للمقارنة
  // مبلغ التمويل ومساهمة الجمعية أولاً، ثم تكلفة المشروع الإجمالية مع التحقق من أنها ليست أحدهما
  cascade('requested',['req','feas','fin','lease'],REQ_T,numGet(1000));
